@@ -769,7 +769,7 @@ class MainActivity : Activity() {
     private fun aviso(t: String) = Toast.makeText(this, t, Toast.LENGTH_SHORT).show()
 
     private fun atualizar() {
-        val versaoAtual = 13 // versao 1.3
+        val versaoAtual = 14 // versao 1.4
         val aviso = texto("Procurando atualização...", 14f, secundario)
         conteudo.addView(aviso)
         thread {
@@ -777,7 +777,7 @@ class MainActivity : Activity() {
                 val conexao = URL(
                     "https://api.github.com/repos/Infinity669/bloqueia-chamadas/releases/latest")
                     .openConnection().apply {
-                        setRequestProperty("User-Agent", "PorteiroDeChamadas/1.3")
+                        setRequestProperty("User-Agent", "PorteiroDeChamadas/1.4")
                         connectTimeout = 8000; readTimeout = 8000
                     }
                 val json = conexao.getInputStream().bufferedReader().readText()
@@ -796,26 +796,41 @@ class MainActivity : Activity() {
                                 try {
                                     val arquivo = java.io.File(cacheDir, "atualizacao.apk")
                                     val dl = URL(link).openConnection().apply {
-                                        setRequestProperty("User-Agent", "PorteiroDeChamadas/1.3")
+                                        setRequestProperty("User-Agent", "PorteiroDeChamadas/1.4")
                                     }
                                     dl.getInputStream().use { entrada ->
                                         arquivo.outputStream().use { entrada.copyTo(it) }
                                     }
-                                    val uri = Uri.fromFile(arquivo)
+                                    // content:// via ArquivosProvider. file:// derruba
+                                    // o app com FileUriExposedException (targetSdk 34).
+                                    val uri = Uri.parse(
+                                        "content://com.daniel.bloqueiachamadas.arquivos/atualizacao.apk")
                                     runOnUiThread {
-                                        aviso.text = "Download pronto. Abrindo instalação..."
-                                        startActivity(Intent(Intent.ACTION_VIEW).apply {
-                                            setDataAndType(uri,
-                                                "application/vnd.android.package-archive")
-                                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                        })
+                                        try {
+                                            if (!packageManager.canRequestPackageInstalls()) {
+                                                aviso.text = "Permita instalar pelo Porteiro e toque de novo."
+                                                startActivity(Intent(
+                                                    android.provider.Settings
+                                                        .ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                                    Uri.parse("package:$packageName")))
+                                            } else {
+                                                aviso.text = "Download pronto. Abrindo instalação..."
+                                                startActivity(Intent(Intent.ACTION_VIEW).apply {
+                                                    setDataAndType(uri,
+                                                        "application/vnd.android.package-archive")
+                                                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                                })
+                                            }
+                                        } catch (e: Exception) {
+                                            aviso.text = "Não consegui abrir a instalação. Tenta de novo."
+                                        }
                                     }
                                 } catch (e: Exception) {
                                     runOnUiThread { aviso.text = "Falhou o download. Tenta de novo." }
                                 }
                             }
                         }
-                    } else aviso.text = "Você está na versão mais nova, 1.3."
+                    } else aviso.text = "Você está na versão mais nova, 1.4."
                 }
             } catch (e: Exception) {
                 runOnUiThread { aviso.text = "Sem conexão para procurar atualização." }
