@@ -17,15 +17,18 @@ import android.graphics.drawable.LayerDrawable
 import android.media.AudioAttributes
 import android.media.AudioManager
 import android.media.SoundPool
+import android.media.ToneGenerator
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.VibrationAttributes
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.Gravity
+import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
 import android.view.animation.DecelerateInterpolator
@@ -543,41 +546,74 @@ class MainActivity : Activity() {
         } catch (e: Exception) { sons = null }
     }
 
-    private fun tocarSom(nome: String) {
-        if (!prefs().getBoolean("sons", true)) return
-        // respeita silencioso e modo vibracao do aparelho
-        val audio = getSystemService(AudioManager::class.java)
-        if (audio != null && audio.ringerMode != AudioManager.RINGER_MODE_NORMAL) return
-        val id = somIds[nome] ?: return
-        if (id !in sonsProntos) { somPendente = nome; return }
-        sons?.play(id, 1f, 1f, 1, 0, 1f)
+    /** Som da portaria pelo volume de mídia (USAGE_MEDIA).
+     *  A versão anterior calava tudo se o aparelho estivesse no vibra ou no
+     *  silencioso, então no uso real parecia que o som não existia. Agora quem
+     *  manda é o interruptor "Sons da portaria" e o volume de mídia, igual a
+     *  jogo e vídeo. Se o SoundPool falhar ou ainda não tiver carregado, cai
+     *  num tom do sistema pra nunca ficar mudo em silêncio. */
+    private fun tocarSom(nome: String, forcar: Boolean = false) {
+        if (!forcar && !prefs().getBoolean("sons", true)) return
+        val id = somIds[nome]
+        val tocou = if (id != null && id in sonsProntos) {
+            (sons?.play(id, 1f, 1f, 1, 0, 1f) ?: 0) != 0
+        } else false
+        if (!tocou) {
+            try {
+                val tom = ToneGenerator(AudioManager.STREAM_MUSIC, 100)
+                val tipo = when (nome) {
+                    "carimbo" -> ToneGenerator.TONE_PROP_ACK
+                    "cancela" -> ToneGenerator.TONE_PROP_NACK
+                    else -> ToneGenerator.TONE_PROP_BEEP
+                }
+                tom.startTone(tipo, 220)
+                relogio.postDelayed({ try { tom.release() } catch (e: Exception) { } }, 500)
+            } catch (e: Exception) { }
+        }
     }
 
-    /** Vibracao que da pra sentir: padrao com amplitude, nao o toque de 18ms
-     *  com amplitude padrao que passava despercebido. */
-    private fun vibrar(padrao: String = "tick") {
-        if (!prefs().getBoolean("vibracao", true)) return
+    /** Vibração que dá pra sentir de verdade: batida dupla forte, com uso de
+     *  notificação. Sem declarar o uso, o Android trata como vibração de
+     *  toque e some se a intensidade de toque do aparelho estiver baixa ou
+     *  desligada, que era o que acontecia no moto g34. */
+    private fun vibrar(padrao: String = "tick", forcar: Boolean = false) {
+        if (!forcar && !prefs().getBoolean("vibracao", true)) return
         try {
             val vibrador = if (Build.VERSION.SDK_INT >= 31) {
                 getSystemService(VibratorManager::class.java)?.defaultVibrator
             } else {
                 @Suppress("DEPRECATION") getSystemService(Vibrator::class.java)
-            } ?: return
-            if (!vibrador.hasVibrator()) return
+            } ?: throw IllegalStateException("sem vibrador")
+            if (!vibrador.hasVibrator()) throw IllegalStateException("sem vibrador")
             val efeito = when (padrao) {
                 "carimbo" -> VibrationEffect.createWaveform(
-                    longArrayOf(0, 45, 55, 70), intArrayOf(0, 200, 0, 255), -1)
+                    longArrayOf(0, 85, 60, 120), intArrayOf(0, 255, 0, 255), -1)
                 "cancela" -> VibrationEffect.createWaveform(
-                    longArrayOf(0, 35, 45, 35, 45, 60),
-                    intArrayOf(0, 170, 0, 170, 0, 230), -1)
-                else -> VibrationEffect.createOneShot(38, 190)
+                    longArrayOf(0, 60, 45, 60, 45, 95),
+                    intArrayOf(0, 255, 0, 255, 0, 255), -1)
+                else -> VibrationEffect.createWaveform(
+                    longArrayOf(0, 65, 40, 65), intArrayOf(0, 255, 0, 255), -1)
             }
-            vibrador.vibrate(efeito)
-        } catch (e: Exception) { }
+            if (Build.VERSION.SDK_INT >= 33) {
+                vibrador.vibrate(efeito, VibrationAttributes.Builder()
+                    .setUsage(VibrationAttributes.USAGE_NOTIFICATION).build())
+            } else {
+                vibrador.vibrate(efeito)
+            }
+        } catch (e: Exception) {
+            // caminho reserva: haptico da propria tela
+            try {
+                window.decorView.performHapticFeedback(
+                    HapticFeedbackConstants.LONG_PRESS,
+                    HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING)
+            } catch (e2: Exception) { }
+        }
     }
 
     /** Som e vibracao juntos, no mesmo gesto. */
-    private fun feedback(nome: String = "tick") { tocarSom(nome); vibrar(nome) }
+    private fun feedback(nome: String = "tick", forcar: Boolean = false) {
+        tocarSom(nome, forcar); vibrar(nome, forcar)
+    }
 
     /** Toque com mola: afunda ao encostar o dedo e volta com overshoot. */
     private fun pressionavel(v: View) {
@@ -673,16 +709,17 @@ class MainActivity : Activity() {
             val ativo = i == abaAtual
             val cor = if (ativo) Color.WHITE else secundario
             val aba = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
-                setPadding(dp(4), dp(7), dp(4), dp(7))
-                minimumHeight = dp(58)
+                orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
+                setPadding(dp(4), dp(6), dp(4), dp(6))
+                minimumHeight = dp(62)
+                clipChildren = false; clipToPadding = false
                 background = GradientDrawable().apply {
                     setColor(if (ativo) verde else Color.TRANSPARENT)
                     cornerRadius = dp(18).toFloat()
                 }
                 isClickable = true; isFocusable = true
                 contentDescription = "Aba $nome" + if (ativo) ", selecionada" else ""
-                layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply {
+                layoutParams = LinearLayout.LayoutParams(0, dp(62), 1f).apply {
                     if (i > 0) leftMargin = dp(4)
                     if (i < 3) rightMargin = dp(4)
                 }
@@ -705,8 +742,18 @@ class MainActivity : Activity() {
                 aba.animate().scaleX(1f).scaleY(1f).setDuration(380)
                     .setInterpolator(OvershootInterpolator(2.8f)).start()
             }
-            val caixaIcone = FrameLayout(this)
-            caixaIcone.addView(IconeView(this, icone, Color.TRANSPARENT, cor, 26))
+            // Caixa de tamanho fixo e centrada: sem isto, o LinearLayout
+            // vertical estica a caixa pra largura toda da aba e o icone cola
+            // na esquerda, brigando com o nome centrado embaixo.
+            val caixaIcone = FrameLayout(this).apply {
+                clipChildren = false; clipToPadding = false
+                layoutParams = LinearLayout.LayoutParams(dp(38), dp(30)).apply {
+                    gravity = Gravity.CENTER_HORIZONTAL
+                }
+            }
+            caixaIcone.addView(IconeView(this, icone, Color.TRANSPARENT, cor, 26).apply {
+                layoutParams = FrameLayout.LayoutParams(dp(26), dp(26), Gravity.CENTER)
+            })
             if (i == 1) {
                 val agoraMs = System.currentTimeMillis()
                 val hojeQtd = historico().count { agoraMs - it.first < 24 * 60 * 60 * 1000L }
@@ -719,13 +766,16 @@ class MainActivity : Activity() {
                         setPadding(dp(5), dp(1), dp(5), dp(1))
                         layoutParams = FrameLayout.LayoutParams(-2, -2).apply {
                             gravity = Gravity.TOP or Gravity.END
-                            topMargin = -dp(3); rightMargin = -dp(7)
+                            topMargin = -dp(4); rightMargin = -dp(2)
                         }
                     })
             }
             aba.addView(caixaIcone)
             aba.addView(texto(nome, 13f, cor, ativo).apply {
                 gravity = Gravity.CENTER; setPadding(0, dp(2), 0, 0)
+                layoutParams = LinearLayout.LayoutParams(-2, -2).apply {
+                    gravity = Gravity.CENTER_HORIZONTAL
+                }
             })
             barraAbas.addView(aba)
         }
@@ -1741,10 +1791,10 @@ class MainActivity : Activity() {
             "panico", false, "panico",
             Color.parseColor("#F8E3DF"), Color.parseColor("#B93425"))
         grupo("Guarita")
-        regra("Sons da portaria", "Clique de cancela e carimbo nas ações. Respeita o silencioso.",
+        regra("Sons da portaria", "Clique de cancela e carimbo nas ações, pelo volume de mídia.",
             "sons", true, "som",
             Color.parseColor("#F1EAD9"), Color.parseColor("#0E2A2E"))
-        regra("Vibração", "Toque curto de confirmação ao ligar e desligar regras.",
+        regra("Vibração", "Batida forte de confirmação ao tocar nas ações.",
             "vibracao", true, "vibracao",
             Color.parseColor("#F1EAD9"), Color.parseColor("#0E2A2E"))
         regra("Modo escuro", "Guarita à noite: fundo escuro, mesmo verde de plantão.",
@@ -1762,6 +1812,27 @@ class MainActivity : Activity() {
                 }
             }
         }
+
+        // teste direto de som e vibracao, com o estado real do aparelho
+        val cartaoTeste = cartao()
+        cartaoTeste.addView(texto("Testar som e vibração", 18f, tinta, true))
+        val audioTeste = getSystemService(AudioManager::class.java)
+        val volMidia = audioTeste?.getStreamVolume(AudioManager.STREAM_MUSIC) ?: 0
+        val volMax = audioTeste?.getStreamMaxVolume(AudioManager.STREAM_MUSIC) ?: 0
+        val modoAparelho = when (audioTeste?.ringerMode) {
+            AudioManager.RINGER_MODE_SILENT -> "silencioso"
+            AudioManager.RINGER_MODE_VIBRATE -> "vibra"
+            else -> "normal"
+        }
+        cartaoTeste.addView(texto(
+            "Volume de mídia em $volMidia de $volMax, aparelho no modo $modoAparelho. " +
+            "O teste toca e vibra mesmo com os interruptores desligados.",
+            15f, secundario).apply { setPadding(0, dp(4), 0, dp(14)) })
+        cartaoTeste.addView(botao("Tocar e vibrar agora", verde, Color.WHITE) {
+            feedback("carimbo", forcar = true)
+            aviso("Se não ouviu, sobe o volume de mídia")
+        }.apply { layoutParams = LinearLayout.LayoutParams(-1, -2) })
+        conteudo.addView(cartaoTeste)
 
         // backup das regras
         conteudo.addView(texto("Backup das regras", 19f, tinta, true)
@@ -2078,7 +2149,7 @@ class MainActivity : Activity() {
     private fun aviso(t: String) = Toast.makeText(this, t, Toast.LENGTH_SHORT).show()
 
     private fun atualizar() {
-        val versaoAtual = 21 // versao 2.1
+        val versaoAtual = 22 // versao 2.2
         val aviso = texto("Procurando atualização...", 14f, secundario)
         conteudo.addView(aviso)
         thread {
@@ -2086,7 +2157,7 @@ class MainActivity : Activity() {
                 val conexao = URL(
                     "https://api.github.com/repos/Infinity669/bloqueia-chamadas/releases/latest")
                     .openConnection().apply {
-                        setRequestProperty("User-Agent", "PorteiroDeChamadas/2.1")
+                        setRequestProperty("User-Agent", "PorteiroDeChamadas/2.2")
                         connectTimeout = 8000; readTimeout = 8000
                     }
                 val json = conexao.getInputStream().bufferedReader().readText()
@@ -2105,7 +2176,7 @@ class MainActivity : Activity() {
                                 try {
                                     val arquivo = java.io.File(cacheDir, "atualizacao.apk")
                                     val dl = URL(link).openConnection().apply {
-                                        setRequestProperty("User-Agent", "PorteiroDeChamadas/2.1")
+                                        setRequestProperty("User-Agent", "PorteiroDeChamadas/2.2")
                                     }
                                     dl.getInputStream().use { entrada ->
                                         arquivo.outputStream().use { entrada.copyTo(it) }
@@ -2139,7 +2210,7 @@ class MainActivity : Activity() {
                                 }
                             }
                         }
-                    } else aviso.text = "Você está na versão mais nova, 2.1."
+                    } else aviso.text = "Você está na versão mais nova, 2.2."
                 }
             } catch (e: Exception) {
                 runOnUiThread { aviso.text = "Sem conexão para procurar atualização." }
