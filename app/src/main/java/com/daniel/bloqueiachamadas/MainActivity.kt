@@ -31,6 +31,15 @@ class MainActivity : Activity() {
             setPadding(60, 64, 60, 64)
         }
         raiz.addView(col)
+        val abas = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        col.addView(abas)
+        listOf("Portaria","Histórico","Listas","Regras").forEach { nome ->
+            abas.addView(Button(this).apply {
+                text = nome; textSize = 14f
+                setBackgroundColor(Color.TRANSPARENT); setTextColor(osso)
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            })
+        }
 
         fun texto(t: String, tam: Float, cor: Int, negrito: Boolean = false) =
             TextView(this).apply {
@@ -146,7 +155,7 @@ class MainActivity : Activity() {
             col.addView(texto((p.getOrNull(1) ?: "").uppercase(), 11f, vermelho, true))
         }
         col.addView(faixa())
-        val versaoAtual = 4 // versao 0.4
+        val versaoAtual = 5 // versao 0.5
         val aviso = texto("Procurando atualização...", 14f, osso)
         col.addView(aviso)
         thread {
