@@ -1,71 +1,135 @@
 package com.daniel.bloqueiachamadas
 
 import android.app.role.RoleManager
-import android.content.Intent
+import android.content.Context
+import android.graphics.Color
+import android.graphics.Typeface
 import android.os.Bundle
+import android.view.Gravity
 import android.widget.*
 import androidx.appcompat.app.AppCompatActivity
 
 class MainActivity : AppCompatActivity() {
+    private val asfalto = Color.parseColor("#141414")
+    private val amarelo = Color.parseColor("#FFC400")
+    private val osso = Color.parseColor("#F5F2EA")
+    private val vermelho = Color.parseColor("#D92323")
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val prefs = getSharedPreferences("bloqueio", MODE_PRIVATE)
-        val layout = LinearLayout(this).apply {
+        val prefs = getSharedPreferences("porteiro", Context.MODE_PRIVATE)
+        val raiz = ScrollView(this).apply { setBackgroundColor(asfalto) }
+        val col = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(48, 64, 48, 48)
+            setPadding(56, 72, 56, 72)
         }
-        val titulo = TextView(this).apply { text = "Bloqueia Chamadas"; textSize = 28f }
-        val status = TextView(this).apply { text = "Proteção contra spam e números ocultos" }
-        val ocultos = Switch(this).apply {
-            text = "Bloquear números ocultos"
-            isChecked = prefs.getBoolean("ocultos", true)
-            setOnCheckedChangeListener { _, v -> prefs.edit().putBoolean("ocultos", v).apply() }
+        raiz.addView(col)
+
+        fun texto(t: String, tam: Float, cor: Int, negrito: Boolean = false) =
+            TextView(this).apply {
+                text = t; textSize = tam; setTextColor(cor)
+                if (negrito) typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD)
+                letterSpacing = if (tam < 14) 0.18f else 0f
+            }
+        fun faixa() = TextView(this).apply {
+            text = "////////////////////////////"
+            setTextColor(amarelo); textSize = 13f
+            typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD)
         }
-        val soContatos = Switch(this).apply {
-            text = "Só contatos podem me ligar"
-            isChecked = prefs.getBoolean("so_contatos", false)
-            setOnCheckedChangeListener { _, v -> prefs.edit().putBoolean("so_contatos", v).apply() }
-        }
-        val repetidas = Switch(this).apply {
-            text = "Permitir chamadas repetidas (2x em 5 min)"
-            isChecked = prefs.getBoolean("repetidas", true)
-            setOnCheckedChangeListener { _, v -> prefs.edit().putBoolean("repetidas", v).apply() }
-        }
-        val campo = EditText(this).apply { hint = "Número para bloquear" }
-        val adicionar = Button(this).apply {
-            text = "Adicionar à lista de bloqueio"
-            setOnClickListener {
-                val numero = campo.text.toString().trim()
-                if (numero.isNotEmpty()) {
-                    val lista = prefs.getStringSet("numeros", mutableSetOf())?.toMutableSet() ?: mutableSetOf()
-                    lista.add(numero)
-                    prefs.edit().putStringSet("numeros", lista).apply()
-                    campo.text.clear()
-                    Toast.makeText(this@MainActivity, "Número bloqueado", Toast.LENGTH_SHORT).show()
+        fun interruptor(rotulo: String, chave: String, padrao: Boolean): Switch =
+            Switch(this).apply {
+                text = rotulo; textSize = 17f; setTextColor(osso)
+                isChecked = prefs.getBoolean(chave, padrao)
+                setPadding(0, 26, 0, 26)
+                setOnCheckedChangeListener { _, v ->
+                    prefs.edit().putBoolean(chave, v).apply()
                 }
             }
-        }
-        val ativar = Button(this).apply {
-            text = "Ativar proteção"
-            setOnClickListener {
-                val roleManager = getSystemService(RoleManager::class.java)
-                if (roleManager.isRoleAvailable(RoleManager.ROLE_CALL_SCREENING) &&
-                    !roleManager.isRoleHeld(RoleManager.ROLE_CALL_SCREENING)) {
-                    startActivityForResult(
-                        roleManager.createRequestRoleIntent(RoleManager.ROLE_CALL_SCREENING), 1)
-                } else {
-                    Toast.makeText(this@MainActivity, "Proteção já ativa", Toast.LENGTH_SHORT).show()
-                }
+        fun botao(rotulo: String, fundo: Int, corTexto: Int, acao: () -> Unit) =
+            Button(this).apply {
+                text = rotulo; textSize = 17f
+                typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD)
+                setBackgroundColor(fundo); setTextColor(corTexto)
+                setPadding(0, 34, 0, 34)
+                setOnClickListener { acao() }
             }
+
+        col.addView(texto("PORTEIRO", 54f, osso, true))
+        col.addView(texto("QUEM ENTRA, QUEM FICA DE FORA", 12f, amarelo, true))
+        col.addView(faixa())
+
+        val hist = (prefs.getString("historico", "") ?: "")
+            .lines().filter { it.isNotBlank() }
+        val hoje = hist.count {
+            val t = it.split("|").getOrNull(2)?.toLongOrNull() ?: 0L
+            System.currentTimeMillis() - t < 24 * 60 * 60 * 1000L
         }
-        val historico = TextView(this).apply {
-            val itens = prefs.getStringSet("historico", emptySet()) ?: emptySet()
-            text = if (itens.isEmpty()) "Nenhuma chamada bloqueada ainda"
-                   else "Bloqueadas: ${itens.size}"
+        col.addView(texto("BARRADAS HOJE", 12f, amarelo, true))
+        col.addView(texto(hoje.toString(), 110f, amarelo, true))
+        col.addView(texto("${hist.size} no total. Nenhuma expira, nenhum anuncio.", 15f, osso))
+        col.addView(faixa())
+
+        col.addView(texto("REGRAS DA PORTARIA", 12f, amarelo, true))
+        col.addView(interruptor("So contatos podem me ligar", "so_contatos", false))
+        col.addView(interruptor("Bloquear numeros ocultos", "bloquear_ocultos", true))
+        col.addView(interruptor("Permitir repetidas, 2x em 5 min", "repetidas", true))
+        col.addView(interruptor("Silencio a noite, 22h as 7h", "silencio_noite", false))
+        col.addView(interruptor("Botao de panico ligado", "panico", false))
+        col.addView(faixa())
+
+        col.addView(botao("ATIVAR PROTECAO", amarelo, asfalto) {
+            val rm = getSystemService(RoleManager::class.java)
+            if (rm.isRoleAvailable(RoleManager.ROLE_CALL_SCREENING) &&
+                !rm.isRoleHeld(RoleManager.ROLE_CALL_SCREENING)) {
+                startActivityForResult(
+                    rm.createRequestRoleIntent(RoleManager.ROLE_CALL_SCREENING), 1)
+            } else Toast.makeText(this, "Protecao ja ativa", Toast.LENGTH_SHORT).show()
+        })
+        col.addView(botao("ABRIR A PORTEIRA POR 10 MIN", osso, asfalto) {
+            prefs.edit().putLong("liberado_ate",
+                System.currentTimeMillis() + 10 * 60 * 1000L).apply()
+            Toast.makeText(this, "Porteira aberta por 10 minutos",
+                Toast.LENGTH_SHORT).show()
+        })
+        col.addView(botao("MODO FOCO POR 1 HORA", vermelho, osso) {
+            prefs.edit().putLong("foco_ate",
+                System.currentTimeMillis() + 60 * 60 * 1000L).apply()
+            Toast.makeText(this, "Foco ligado por 1 hora", Toast.LENGTH_SHORT).show()
+        })
+        col.addView(faixa())
+
+        val campo = EditText(this).apply {
+            hint = "Numero para barrar ou prefixo, ex 0800"
+            setTextColor(osso); setHintTextColor(Color.GRAY); textSize = 17f
         }
-        layout.addView(titulo); layout.addView(status); layout.addView(ocultos); layout.addView(soContatos); layout.addView(repetidas)
-        layout.addView(campo); layout.addView(adicionar); layout.addView(ativar)
-        layout.addView(historico)
-        setContentView(layout)
+        col.addView(campo)
+        col.addView(botao("ADICIONAR A LISTA", amarelo, asfalto) {
+            val v = campo.text.toString().filter { it.isDigit() }
+            if (v.length <= 5) {
+                val atual = prefs.getStringSet("prefixos", setOf("0800", "0300"))!!
+                    .toMutableSet(); atual.add(v)
+                prefs.edit().putStringSet("prefixos", atual).apply()
+            } else {
+                val atual = prefs.getStringSet("lista", emptySet())!!.toMutableSet()
+                atual.add(v); prefs.edit().putStringSet("lista", atual).apply()
+            }
+            campo.setText("")
+            Toast.makeText(this, "Na lista", Toast.LENGTH_SHORT).show()
+        })
+        col.addView(faixa())
+
+        col.addView(texto("ULTIMAS BARRADAS", 12f, amarelo, true))
+        if (hist.isEmpty()) col.addView(texto(
+            "Nenhuma ainda. Quando o spam tentar, aparece aqui com o motivo.",
+            15f, osso))
+        hist.take(15).forEach { linha ->
+            val p = linha.split("|")
+            col.addView(texto(p.getOrNull(0) ?: linha, 19f, osso, true))
+            col.addView(texto((p.getOrNull(1) ?: "").uppercase(), 11f, vermelho, true))
+        }
+        col.addView(faixa())
+        col.addView(texto("Tudo fica no teu aparelho. Nenhum numero sai daqui.",
+            13f, osso).apply { gravity = Gravity.START })
+        setContentView(raiz)
     }
 }
