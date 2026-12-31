@@ -3,7 +3,7 @@
     <uses-permission android:name="android.permission.READ_PHONE_STATE" />
     <uses-permission android:name="android.permission.READ_CONTACTS" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <application android:label="Bloqueia Chamadas" android:theme="@style/Theme.AppCompat.DayNight">
+    <application android:label="Porteiro de Chamadas" android:theme="@style/Theme.AppCompat.DayNight">
         <activity android:name=".MainActivity" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
