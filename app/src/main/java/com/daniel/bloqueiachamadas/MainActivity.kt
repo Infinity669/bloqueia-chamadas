@@ -13,7 +13,9 @@ import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.DashPathEffect
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.Drawable
 import android.graphics.drawable.LayerDrawable
+import android.graphics.PixelFormat
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -54,6 +56,10 @@ class CancelaView(ctx: Context, anguloInicial: Float) : View(ctx) {
 
     /** Estado real da porteira, pra saber pra onde voltar se o arrasto cancelar. */
     var aberta = anguloInicial > 19f
+        set(v) { field = v; invalidate() }
+    /** Cor do clima do estado: plantão âmbar, aberta verde, foco azul, pânico vermelho. */
+    var corEstado = Color.parseColor("#FFC400")
+        set(v) { field = v; invalidate() }
     /** Chamado ao soltar o arrasto ou tocar: true = levantou, false = baixou. */
     var aoSoltar: ((Boolean) -> Unit)? = null
     private var toqueY = 0f
@@ -128,40 +134,72 @@ class CancelaView(ctx: Context, anguloInicial: Float) : View(ctx) {
 
     override fun onMeasure(w: Int, h: Int) {
         val largura = MeasureSpec.getSize(w)
-        setMeasuredDimension(largura, (largura * 0.34f).toInt().coerceIn(120, 300))
+        setMeasuredDimension(largura, (largura * 0.40f).toInt().coerceIn(140, 330))
     }
 
     override fun onDraw(c: Canvas) {
         val dens = resources.displayMetrics.density
-        val baseY = height - 14f * dens
-        val pivoX = 34f * dens
-        val pivoY = baseY - 34f * dens
+        val baseY = height - 16f * dens
+        val pivoX = 40f * dens
+        val pivoY = baseY - 42f * dens
+        // sombra projetada no chão, acompanha o braço levantando
+        tinta.style = Paint.Style.FILL
+        tinta.color = Color.argb(70, 0, 0, 0)
+        val sombraLarg = (width - pivoX - 30f * dens) * (1f - angulo / 70f)
+        c.drawOval(RectF(pivoX - 6f * dens, baseY - 3f * dens,
+            pivoX + sombraLarg, baseY + 7f * dens), tinta)
         // chão
-        tinta.color = Color.argb(70, 247, 244, 238)
+        tinta.color = Color.argb(90, 247, 244, 238)
         tinta.strokeWidth = 3f * dens; tinta.style = Paint.Style.STROKE
         c.drawLine(8f * dens, baseY, width - 8f * dens, baseY, tinta)
-        // poste da guarita
-        tinta.style = Paint.Style.FILL; tinta.color = petroleo
-        c.drawRoundRect(RectF(pivoX - 13f * dens, pivoY - 6f * dens,
-            pivoX + 13f * dens, baseY), 6f * dens, 6f * dens, tinta)
+        // poste da guarita, mais robusto, com faixa do estado
+        tinta.style = Paint.Style.FILL; tinta.color = Color.parseColor("#232320")
+        c.drawRoundRect(RectF(pivoX - 16f * dens, pivoY - 8f * dens,
+            pivoX + 16f * dens, baseY), 5f * dens, 5f * dens, tinta)
+        tinta.color = corEstado
+        c.drawRect(RectF(pivoX - 16f * dens, baseY - 20f * dens,
+            pivoX + 16f * dens, baseY - 12f * dens), tinta)
+        // caixa do mecanismo
         tinta.color = ambar
-        c.drawRoundRect(RectF(pivoX - 17f * dens, pivoY - 20f * dens,
-            pivoX + 17f * dens, pivoY - 4f * dens), 5f * dens, 5f * dens, tinta)
-        // lampada de sinalizacao piscando no topo do poste
-        tinta.color = Color.argb((70 + 150 * brilho).toInt(), 255, 196, 0)
-        c.drawCircle(pivoX, pivoY - 27f * dens, (6f + 4f * brilho) * dens, tinta)
-        tinta.color = Color.argb((150 + 105 * brilho).toInt(), 255, 214, 110)
-        c.drawCircle(pivoX, pivoY - 27f * dens, 4.5f * dens, tinta)
-        // apoio do outro lado
-        val apoioX = width - 30f * dens
+        c.drawRoundRect(RectF(pivoX - 21f * dens, pivoY - 24f * dens,
+            pivoX + 21f * dens, pivoY - 4f * dens), 5f * dens, 5f * dens, tinta)
         tinta.color = petroleo
-        c.drawRoundRect(RectF(apoioX - 7f * dens, pivoY + 2f * dens,
-            apoioX + 7f * dens, baseY), 5f * dens, 5f * dens, tinta)
-        // braço listrado, girando no pivô (0 = abaixada, 38 = levantada)
-        val comprimento = width - pivoX - 26f * dens
-        val alturaBraco = 17f * dens
+        for (dx in listOf(-14f, 14f)) for (dy in listOf(-19f, -9f))
+            c.drawCircle(pivoX + dx * dens, pivoY + dy * dens, 2.2f * dens, tinta)
+        // luz de sinalização no topo: cor do estado, halo pulsante
+        tinta.color = Color.argb((60 + 120 * brilho).toInt(),
+            Color.red(corEstado), Color.green(corEstado), Color.blue(corEstado))
+        c.drawCircle(pivoX, pivoY - 34f * dens, (9f + 6f * brilho) * dens, tinta)
+        tinta.color = petroleo
+        c.drawRoundRect(RectF(pivoX - 8f * dens, pivoY - 42f * dens,
+            pivoX + 8f * dens, pivoY - 24f * dens), 4f * dens, 4f * dens, tinta)
+        tinta.color = Color.argb((170 + 85 * brilho).toInt(),
+            Color.red(corEstado), Color.green(corEstado), Color.blue(corEstado))
+        c.drawCircle(pivoX, pivoY - 33f * dens, 5.5f * dens, tinta)
+        tinta.color = Color.argb(220, 255, 255, 255)
+        c.drawCircle(pivoX - 1.8f * dens, pivoY - 35f * dens, 1.7f * dens, tinta)
+        // apoio do outro lado, com garfo onde o braço descansa
+        val apoioX = width - 32f * dens
+        tinta.color = Color.parseColor("#232320")
+        c.drawRoundRect(RectF(apoioX - 8f * dens, pivoY + 6f * dens,
+            apoioX + 8f * dens, baseY), 4f * dens, 4f * dens, tinta)
+        tinta.color = corEstado
+        c.drawRect(RectF(apoioX - 8f * dens, baseY - 20f * dens,
+            apoioX + 8f * dens, baseY - 12f * dens), tinta)
+        // braço grosso listrado, girando no pivô (0 = abaixada, 38 = levantada)
+        val comprimento = width - pivoX - 28f * dens
+        val alturaBraco = 26f * dens
         c.save()
         c.rotate(-angulo, pivoX, pivoY)
+        // sombra do braço deslocada, dá profundidade sem brilho
+        tinta.color = Color.argb(80, 0, 0, 0)
+        c.drawRoundRect(RectF(pivoX - 14f * dens, pivoY - alturaBraco / 2 + 5f * dens,
+            pivoX + comprimento, pivoY + alturaBraco / 2 + 5f * dens),
+            alturaBraco / 2, alturaBraco / 2, tinta)
+        // contrapeso atrás do pivô
+        tinta.color = petroleo
+        c.drawRoundRect(RectF(pivoX - 30f * dens, pivoY - 11f * dens,
+            pivoX - 8f * dens, pivoY + 11f * dens), 5f * dens, 5f * dens, tinta)
         val segmentos = 7
         val seg = comprimento / segmentos
         for (i in 0 until segmentos) {
@@ -171,13 +209,70 @@ class CancelaView(ctx: Context, anguloInicial: Float) : View(ctx) {
             c.drawRoundRect(RectF(esquerda, pivoY - alturaBraco / 2,
                 esquerda + seg + 1f, pivoY + alturaBraco / 2), raio, raio, tinta)
         }
+        // contorno e refletores no centro de cada listra
+        tinta.style = Paint.Style.STROKE; tinta.strokeWidth = 2f * dens
+        tinta.color = Color.argb(160, 20, 20, 20)
+        c.drawRoundRect(RectF(pivoX, pivoY - alturaBraco / 2,
+            pivoX + comprimento, pivoY + alturaBraco / 2),
+            alturaBraco / 2, alturaBraco / 2, tinta)
+        tinta.style = Paint.Style.FILL
+        for (i in 0 until segmentos) {
+            tinta.color = if (i % 2 == 0) osso else ambar
+            c.drawCircle(pivoX + seg * i + seg / 2, pivoY, 3.4f * dens, tinta)
+        }
         c.restore()
-        // pivô
+        // pivô com parafuso
         tinta.color = osso
-        c.drawCircle(pivoX, pivoY, 10f * dens, tinta)
+        c.drawCircle(pivoX, pivoY, 12f * dens, tinta)
         tinta.color = petroleo
-        c.drawCircle(pivoX, pivoY, 5f * dens, tinta)
+        c.drawCircle(pivoX, pivoY, 6.5f * dens, tinta)
+        tinta.color = ambar
+        c.drawCircle(pivoX, pivoY, 2.6f * dens, tinta)
     }
+}
+
+
+/** Textura sutil de papel (claro) e asfalto (escuro): grão determinístico,
+ *  sem brilho nem gradiente. Fica por cima da cor base com alfa baixo. */
+class TexturaDrawable(private val base: Int, private val escuro: Boolean) : Drawable() {
+    private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+    override fun draw(c: Canvas) {
+        val b = bounds
+        p.style = Paint.Style.FILL; p.color = base
+        c.drawRect(b, p)
+        val dens = 2f // grão em px, escala aproximada
+        var semente = 1234567L
+        fun rand(): Float { semente = (semente * 1103515245L + 12345L) and 0x7fffffffL
+            return (semente % 10000L) / 10000f }
+        val area = (b.width() * b.height()).toFloat() / (dens * dens)
+        val pontos = (area / 260f).toInt().coerceIn(120, 1400)
+        for (i in 0 until pontos) {
+            val x = b.left + rand() * b.width()
+            val y = b.top + rand() * b.height()
+            val claro = rand() > 0.5f
+            p.color = when {
+                escuro && claro -> Color.argb(16, 245, 242, 234)
+                escuro -> Color.argb(26, 0, 0, 0)
+                claro -> Color.argb(20, 255, 255, 255)
+                else -> Color.argb(14, 74, 66, 44)
+            }
+            val r = (0.7f + rand() * 1.1f) * dens
+            c.drawCircle(x, y, r, p)
+        }
+        p.style = Paint.Style.STROKE; p.strokeWidth = 0.8f * dens
+        for (i in 0 until pontos / 7) {
+            val x = b.left + rand() * b.width(); val y = b.top + rand() * b.height()
+            val comp = (4f + rand() * 7f) * dens; val ang = rand() * 3.14159f
+            p.color = if (escuro) Color.argb(13, 245, 242, 234)
+                      else Color.argb(13, 110, 96, 62)
+            c.drawLine(x, y, x + kotlin.math.cos(ang) * comp,
+                y + kotlin.math.sin(ang) * comp, p)
+        }
+    }
+    override fun setAlpha(alpha: Int) {}
+    override fun setColorFilter(cf: android.graphics.ColorFilter?) {}
+    @Deprecated("Deprecated in Java")
+    override fun getOpacity(): Int = PixelFormat.OPAQUE
 }
 
 /** Linha picotada de talão de portaria, usada como divisor com significado. */
@@ -428,7 +523,8 @@ class MainActivity : Activity() {
             View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
         WidgetPorteiro.atualizarTodos(this)
         val raiz = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL; setBackgroundColor(fundo)
+            orientation = LinearLayout.VERTICAL
+            background = TexturaDrawable(fundo, escuro)
         }
         rolagem = ScrollView(this)
         conteudo = LinearLayout(this).apply {
@@ -437,7 +533,7 @@ class MainActivity : Activity() {
         rolagem.addView(conteudo)
         raiz.addView(rolagem, LinearLayout.LayoutParams(-1, 0, 1f))
         barraAbas = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL; setBackgroundColor(superficie)
+            orientation = LinearLayout.HORIZONTAL; background = TexturaDrawable(superficie, escuro)
             setPadding(dp(8), dp(8), dp(8), dp(14)); elevation = 0f
         }
         raiz.addView(barraAbas)
@@ -578,20 +674,22 @@ class MainActivity : Activity() {
     private fun texto(t: String, tam: Float, cor: Int, negrito: Boolean = false) =
         TextView(this).apply {
             text = t; textSize = tam; setTextColor(cor)
-            typeface = if (negrito) Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            // negrito em condensada de placa; corpo segue legível
+            typeface = if (negrito) Typeface.create("sans-serif-condensed", Typeface.BOLD)
                        else Typeface.create("sans-serif", Typeface.NORMAL)
+            if (negrito) letterSpacing = 0.015f
             setLineSpacing(0f, 1.28f)
             includeFontPadding = false
         }
 
     private fun cartao(): LinearLayout = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(18), dp(20), dp(18))
-        background = GradientDrawable().apply {
+        background = LayerDrawable(arrayOf(GradientDrawable().apply {
             setColor(superficie)
             // canto superior esquerdo mais aberto: placa de guarita, não cartão genérico
             cornerRadii = floatArrayOf(dp(4).toFloat(), dp(4).toFloat(), dp(4).toFloat(), dp(4).toFloat(), dp(4).toFloat(), dp(4).toFloat(), dp(4).toFloat(), dp(4).toFloat())
             setStroke(dp(1), borda)
-        }
+        }, TexturaDrawable(Color.TRANSPARENT, escuro)))
         elevation = 0f
         layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) }
     }
@@ -616,8 +714,8 @@ class MainActivity : Activity() {
     private fun botao(rotulo: String, fundoCor: Int, corTexto: Int, acao: () -> Unit) =
         Button(this).apply {
             text = rotulo; textSize = 17f; isAllCaps = false
-            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-            letterSpacing = 0.01f
+            typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD)
+            letterSpacing = 0.05f
             background = fundoBotao(fundoCor)
             stateListAnimator = null
             minHeight = dp(56)
@@ -770,6 +868,18 @@ class MainActivity : Activity() {
             }
             elevation = 0f
         }
+        fun corClima() = when {
+            panico -> Color.parseColor("#E5482E")
+            porteiraAberta -> Color.parseColor("#1FA36B")
+            emFoco -> Color.parseColor("#3E7CB1")
+            else -> ambar
+        }
+        fun corSelo() = when {
+            panico -> Color.parseColor("#FFB4A6")
+            porteiraAberta -> Color.parseColor("#9FE3C2")
+            emFoco -> Color.parseColor("#B9D9EF")
+            else -> ambar
+        }
         fun seloAtual() = when {
             panico -> "BLOQUEIO TOTAL"
             porteiraAberta -> "PORTEIRA ABERTA"
@@ -785,8 +895,7 @@ class MainActivity : Activity() {
         val seloView = texto("●  ${seloAtual()}", 12f, Color.parseColor("#141414"), true).apply {
             letterSpacing = 0.14f
             background = GradientDrawable().apply {
-                setColor(if (panico) Color.parseColor("#FFB4A6") else ambar)
-                cornerRadius = dp(4).toFloat()
+                setColor(corSelo()); cornerRadius = dp(4).toFloat()
             }
             setPadding(dp(10), dp(6), dp(10), dp(6))
             layoutParams = LinearLayout.LayoutParams(-2, -2)
@@ -889,6 +998,14 @@ class MainActivity : Activity() {
         var acaoPorteira: ((Boolean) -> Unit)? = null
         val cancela = CancelaView(this, if (porteiraAberta) 38f else 0f)
         cancela.aberta = porteiraAberta
+        cancela.corEstado = corClima()
+        heroi.background = LayerDrawable(arrayOf(GradientDrawable().apply {
+            setColor(Color.parseColor("#141414"))
+            cornerRadius = dp(4).toFloat(); setStroke(dp(2), corClima())
+        }, TexturaDrawable(Color.TRANSPARENT, true)))
+        fala.background = GradientDrawable().apply {
+            setColor(corSelo()); cornerRadius = dp(4).toFloat()
+        }
         cancela.aoSoltar = { aberta -> acaoPorteira?.invoke(aberta) }
         heroi.addView(cancela)
         cancela.post {
@@ -1097,9 +1214,17 @@ class MainActivity : Activity() {
                     }.start()
             }
             seloView.background = GradientDrawable().apply {
-                setColor(if (panico) Color.parseColor("#FFB4A6") else ambar)
-                cornerRadius = dp(4).toFloat()
+                setColor(corSelo()); cornerRadius = dp(4).toFloat()
             }
+            // o clima inteiro muda: moldura da placa, bilhete e luz da cancela
+            heroi.background = LayerDrawable(arrayOf(GradientDrawable().apply {
+                setColor(Color.parseColor("#141414"))
+                cornerRadius = dp(4).toFloat(); setStroke(dp(2), corClima())
+            }, TexturaDrawable(Color.TRANSPARENT, true)))
+            fala.background = GradientDrawable().apply {
+                setColor(corSelo()); cornerRadius = dp(4).toFloat()
+            }
+            cancela.corEstado = corClima()
             mascote.pose = poseAtual()
             val descricaoNova = descricaoAtual()
             if (descricaoHeroi.text != descricaoNova) {
@@ -2056,7 +2181,7 @@ class MainActivity : Activity() {
     private fun aviso(t: String) = Toast.makeText(this, t, Toast.LENGTH_SHORT).show()
 
     private fun atualizar() {
-        val versaoAtual = 23 // versao 2.3
+        val versaoAtual = 24 // versao 2.4
         val aviso = texto("Procurando atualização...", 14f, secundario)
         conteudo.addView(aviso)
         thread {

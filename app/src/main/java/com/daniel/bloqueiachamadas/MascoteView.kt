@@ -233,19 +233,64 @@ class MascoteView(ctx: Context, poseInicial: String) : View(ctx) {
             close()
         }
         c.drawPath(corpo, p)
-        // gola e botões
+        // ombreiras do uniforme, com faixa âmbar
+        p.color = verdeEscuro
+        c.drawRoundRect(RectF(30f * u, 63f * u, 41f * u, 69f * u), 2f * u, 2f * u, p)
+        c.drawRoundRect(RectF(59f * u, 63f * u, 70f * u, 69f * u), 2f * u, 2f * u, p)
+        p.color = ambar
+        c.drawRect(RectF(32f * u, 65.6f * u, 39f * u, 67.4f * u), p)
+        c.drawRect(RectF(61f * u, 65.6f * u, 68f * u, 67.4f * u), p)
+        // camisa, lapelas e gravata
         p.color = osso
         val gola = Path().apply {
             moveTo(42f * u, 62f * u); lineTo(50f * u, 72f * u); lineTo(58f * u, 62f * u)
             quadTo(50f * u, 58f * u, 42f * u, 62f * u); close()
         }
         c.drawPath(gola, p)
+        p.color = verdeEscuro
+        val lapelaE = Path().apply {
+            moveTo(41f * u, 62f * u); lineTo(48f * u, 71f * u); lineTo(43f * u, 78f * u)
+            lineTo(38f * u, 66f * u); close()
+        }
+        val lapelaD = Path().apply {
+            moveTo(59f * u, 62f * u); lineTo(52f * u, 71f * u); lineTo(57f * u, 78f * u)
+            lineTo(62f * u, 66f * u); close()
+        }
+        c.drawPath(lapelaE, p); c.drawPath(lapelaD, p)
+        p.color = petroleo
+        val gravata = Path().apply {
+            moveTo(47.4f * u, 63f * u); lineTo(52.6f * u, 63f * u)
+            lineTo(51.4f * u, 74f * u); lineTo(50f * u, 77.5f * u)
+            lineTo(48.6f * u, 74f * u); close()
+        }
+        c.drawPath(gravata, p)
+        c.drawRoundRect(RectF(47.2f * u, 60.5f * u, 52.8f * u, 65f * u), 1.2f * u, 1.2f * u, p)
+        // fileira de botões e costura central
+        p.style = Paint.Style.STROKE; p.color = verdeEscuro; p.strokeWidth = 1.1f * u
+        c.drawLine(50f * u, 78f * u, 50f * u, 96f * u, p)
+        p.style = Paint.Style.FILL; p.color = ambar
+        c.drawCircle(50f * u, 81f * u, 2.1f * u, p)
+        c.drawCircle(50f * u, 88f * u, 2.1f * u, p)
+        c.drawCircle(50f * u, 95f * u, 2.1f * u, p)
+        // bolso com lenço e crachá de identificação
+        p.color = verdeEscuro
+        c.drawRoundRect(RectF(34f * u, 79f * u, 44f * u, 87f * u), 1.5f * u, 1.5f * u, p)
+        p.color = osso
+        val lenco = Path().apply {
+            moveTo(36f * u, 79f * u); lineTo(39f * u, 75.5f * u)
+            lineTo(42f * u, 79f * u); close()
+        }
+        c.drawPath(lenco, p)
         p.color = ambar
-        c.drawCircle(50f * u, 79f * u, 2.2f * u, p)
-        c.drawCircle(50f * u, 88f * u, 2.2f * u, p)
-        // distintivo
+        c.drawRoundRect(RectF(57f * u, 79f * u, 67f * u, 85f * u), 1.2f * u, 1.2f * u, p)
+        p.color = petroleo
+        c.drawRect(RectF(59f * u, 81f * u, 65f * u, 82.2f * u), p)
+        c.drawRect(RectF(59f * u, 83.2f * u, 63.5f * u, 84.2f * u), p)
+        // cinto com fivela
+        p.color = petroleo
+        c.drawRect(RectF(31f * u, 92.5f * u, 69f * u, 96f * u), p)
         p.color = ambar
-        c.drawRoundRect(RectF(58f * u, 72f * u, 66f * u, 77f * u), 1.5f * u, 1.5f * u, p)
+        c.drawRoundRect(RectF(46.5f * u, 92.8f * u, 53.5f * u, 95.8f * u), 1f * u, 1f * u, p)
 
         // cabeça
         p.color = pele
@@ -264,7 +309,22 @@ class MascoteView(ctx: Context, poseInicial: String) : View(ctx) {
         p.color = petroleo
         c.drawRoundRect(RectF(27f * u, 28f * u, 73f * u, 33f * u), 2.5f * u, 2.5f * u, p)
         p.color = ambar
-        c.drawCircle(50f * u, 20f * u, 3.4f * u, p)
+        c.drawCircle(50f * u, 20f * u, 3.8f * u, p)
+        // estrela do distintivo do quepe
+        p.color = petroleo
+        val estrelaQuepe = Path()
+        for (i in 0 until 10) {
+            val ang = -Math.PI / 2 + i * Math.PI / 5
+            val raio = (if (i % 2 == 0) 2.6f else 1.1f) * u
+            val px = 50f * u + cos(ang).toFloat() * raio
+            val py = 20f * u + sin(ang).toFloat() * raio
+            if (i == 0) estrelaQuepe.moveTo(px, py) else estrelaQuepe.lineTo(px, py)
+        }
+        estrelaQuepe.close(); c.drawPath(estrelaQuepe, p)
+        // costura da aba
+        p.style = Paint.Style.STROKE; p.color = ambar; p.strokeWidth = 0.9f * u
+        c.drawLine(30f * u, 30.5f * u, 70f * u, 30.5f * u, p)
+        p.style = Paint.Style.FILL
         c.restore()
 
         // rosto
@@ -284,12 +344,21 @@ class MascoteView(ctx: Context, poseInicial: String) : View(ctx) {
             }
             "panico" -> {
                 p.style = Paint.Style.FILL
-                c.drawCircle(42f * u, 41f * u, 2.6f * u, p)
-                c.drawCircle(58f * u, 41f * u, 2.6f * u, p)
-                c.drawOval(RectF(46f * u, 47f * u, 54f * u, 55f * u), p)
+                c.drawCircle(42f * u, 41f * u, 2.9f * u, p)
+                c.drawCircle(58f * u, 41f * u, 2.9f * u, p)
+                c.drawOval(RectF(46f * u, 47f * u, 54f * u, 55.5f * u), p)
+                // sobrancelhas levantadas de susto e gota de suor
                 p.style = Paint.Style.STROKE; p.strokeWidth = 2.4f * u
-                c.drawLine(37f * u, 34f * u, 46f * u, 36.5f * u, p)
-                c.drawLine(63f * u, 34f * u, 54f * u, 36.5f * u, p)
+                c.drawArc(RectF(36f * u, 32f * u, 47f * u, 39f * u), 200f, 130f, false, p)
+                c.drawArc(RectF(53f * u, 32f * u, 64f * u, 39f * u), 210f, 130f, false, p)
+                p.style = Paint.Style.FILL; p.color = Color.parseColor("#7FB6C9")
+                val gota = Path().apply {
+                    moveTo(70f * u, 34f * u)
+                    quadTo(74f * u, 40f * u, 70f * u, 43f * u)
+                    quadTo(66f * u, 40f * u, 70f * u, 34f * u); close()
+                }
+                c.drawPath(gota, p)
+                p.color = petroleo
             }
             else -> {
                 val piscando = (fase % (Math.PI * 2).toFloat()) > 5.85f
@@ -318,8 +387,42 @@ class MascoteView(ctx: Context, poseInicial: String) : View(ctx) {
                     c.drawCircle((58f + olharX * 2.6f) * u,
                         (41f + olharY * 1.8f) * u, 2.6f * u, p)
                 }
-                p.style = Paint.Style.STROKE; p.strokeWidth = 2.6f * u
-                c.drawArc(RectF(43f * u, 44f * u, 57f * u, 54f * u), 25f, 130f, false, p)
+                // sobrancelhas por expressão: foco sério, aberta alegre, plantão firme
+                p.style = Paint.Style.STROKE; p.strokeWidth = 2.3f * u; p.color = petroleo
+                when (pose) {
+                    "foco" -> {
+                        c.drawLine(37f * u, 35f * u, 46.5f * u, 37.5f * u, p)
+                        c.drawLine(63f * u, 35f * u, 53.5f * u, 37.5f * u, p)
+                    }
+                    "aberta" -> {
+                        c.drawArc(RectF(36f * u, 33f * u, 47f * u, 40f * u), 205f, 120f, false, p)
+                        c.drawArc(RectF(53f * u, 33f * u, 64f * u, 40f * u), 215f, 120f, false, p)
+                    }
+                    else -> {
+                        c.drawLine(37.5f * u, 36f * u, 46f * u, 36f * u, p)
+                        c.drawLine(54f * u, 36f * u, 62.5f * u, 36f * u, p)
+                    }
+                }
+                // narizinho
+                p.strokeWidth = 1.8f * u
+                c.drawArc(RectF(47.5f * u, 42f * u, 52.5f * u, 48f * u), 300f, 130f, false, p)
+                p.strokeWidth = 2.6f * u
+                if (pose == "aberta") {
+                    // sorriso aberto com dentes
+                    p.style = Paint.Style.FILL; p.color = petroleo
+                    val boca = Path().apply {
+                        moveTo(42f * u, 47f * u)
+                        quadTo(50f * u, 57f * u, 58f * u, 47f * u)
+                        quadTo(50f * u, 51f * u, 42f * u, 47f * u); close()
+                    }
+                    c.drawPath(boca, p)
+                    p.color = osso
+                    c.drawRect(RectF(45f * u, 47.6f * u, 55f * u, 49.6f * u), p)
+                } else if (pose == "foco") {
+                    c.drawLine(45f * u, 50f * u, 55f * u, 50f * u, p)
+                } else {
+                    c.drawArc(RectF(43f * u, 44f * u, 57f * u, 54f * u), 25f, 130f, false, p)
+                }
                 // bochechas
                 p.style = Paint.Style.FILL; p.color = Color.argb(90, 232, 163, 23)
                 c.drawCircle(36f * u, 48f * u, 3.6f * u, p)

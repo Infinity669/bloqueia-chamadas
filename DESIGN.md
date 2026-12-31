@@ -55,3 +55,19 @@ placa asfalto com moldura amarela, bilhete amarelo no lugar do
 balao, aba ativa amarela. Animacao pesquisada em apps premiados
 (Flighty interacao, Duolingo personagem): mola com antecipacao,
 carimbo fisico no selo, vibracao pareada ao gesto, sem som.
+
+## Visual 2.4, melhorias aprovadas pelo Daniel
+Mascote no mesmo tamanho, uniforme detalhado (ombreiras, lapelas,
+gravata, bolso com lenco, cracha, cinto com fivela, estrela no
+quepe) e expressoes por estado (sobrancelhas, sorriso aberto na
+porteira aberta, boca reta no foco, susto com gota de suor no
+panico). Cancela protagonista: braco grosso de 26dp com
+refletores, contrapeso, caixa de mecanismo, sombra projetada e
+luz de sinalizacao na cor do estado. Tipografia condensada de
+placa em titulos, numeros, botoes e negritos. Textura sutil de
+papel no claro e asfalto no escuro (grao deterministico, alfa
+baixo). Clima por estado: plantao ambar #FFC400, porteira aberta
+verde #1FA36B, foco azul #3E7CB1, panico vermelho #E5482E,
+aplicado a moldura do heroi, selo, bilhete de fala, faixa do
+poste e luz da cancela. Fiscalia: simulacao dos 4 estados e
+contraste dos selos >= 10,8:1, molduras >= 4,1:1 sobre asfalto.
