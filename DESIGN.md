@@ -26,3 +26,12 @@ alinhado a esquerda, faixas amarelas como as de obra.
 - Modo discador avancado: exige virar app de telefone padrao;
   implementar depois, com tela de chamada propria.
 - Sem expiracao, sem anuncio, sem Seja Pro.
+
+## Publicar na Play Store um dia
+- Conta de desenvolvedor: 25 dolares uma vez.
+- Politica de triagem de chamadas: declarar uso do
+  CallScreeningService e permissao de contatos.
+- Sem anuncio e sem coleta: ponto forte na revisao.
+- Precisa: icone, capturas, descricao, politica de
+  privacidade publica e teste fechado com 12 pessoas
+  por 14 dias em conta pessoal nova.

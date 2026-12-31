@@ -55,6 +55,10 @@ class MainActivity : Activity() {
             }
 
         col.addView(texto("PORTEIRO", 54f, osso, true))
+        col.addView(texto("DE CHAMADAS", 20f, amarelo, true))
+        col.addView(texto("1. Toque em Ativar protecao e aceite. " +
+            "2. Libere os contatos. 3. Escolha as regras abaixo. Pronto, " +
+            "o resto e com ele.", 15f, osso))
         col.addView(texto("QUEM ENTRA, QUEM FICA DE FORA", 12f, amarelo, true))
         col.addView(faixa())
 
