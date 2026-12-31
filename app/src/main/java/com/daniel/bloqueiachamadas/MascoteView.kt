@@ -18,7 +18,10 @@ import kotlin.math.sin
  * foco (placa "VOLTO EM 1H"), panico (dois braços pra cima),
  * dormindo (olhos fechados, quepe torto, zzz).
  */
-class MascoteView(ctx: Context, private val pose: String) : View(ctx) {
+class MascoteView(ctx: Context, poseInicial: String) : View(ctx) {
+    /** Trocar a pose só redesenha; a animação de respiração segue rodando. */
+    var pose: String = poseInicial
+        set(v) { field = v; invalidate() }
     private val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND
     }

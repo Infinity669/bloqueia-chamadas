@@ -564,11 +564,12 @@ class MainActivity : Activity() {
     private fun abaPortaria() {
         val p = prefs()
         val hist = historico()
-        val agora = System.currentTimeMillis()
+        var agora = System.currentTimeMillis()
         val hoje = hist.count { agora - it.first < 24 * 60 * 60 * 1000L }
-        val porteiraAberta = agora < p.getLong("liberado_ate", 0L)
-        val emFoco = agora < p.getLong("foco_ate", 0L)
-        val panico = p.getBoolean("panico", false)
+        var porteiraAberta = agora < p.getLong("liberado_ate", 0L)
+        var emFoco = agora < p.getLong("foco_ate", 0L)
+        var panico = p.getBoolean("panico", false)
+        var noite = p.getBoolean("silencio_noite", false)
 
         cabecalho("Porteiro", "Menos spam. Você decide quem passa.")
 
@@ -583,7 +584,7 @@ class MainActivity : Activity() {
             }
             elevation = dp(4).toFloat()
         }
-        val selo = when {
+        fun seloAtual() = when {
             panico -> "BLOQUEIO TOTAL"
             porteiraAberta -> "PORTEIRA ABERTA"
             emFoco -> "MODO FOCO"
@@ -595,7 +596,7 @@ class MainActivity : Activity() {
         val colunaNumero = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
         }
-        colunaNumero.addView(texto("●  $selo", 12f, Color.parseColor("#102A2C"), true).apply {
+        val seloView = texto("●  ${seloAtual()}", 12f, Color.parseColor("#102A2C"), true).apply {
             letterSpacing = 0.14f
             background = GradientDrawable().apply {
                 setColor(if (panico) Color.parseColor("#FFB4A6") else ambar)
@@ -603,7 +604,8 @@ class MainActivity : Activity() {
             }
             setPadding(dp(10), dp(6), dp(10), dp(6))
             layoutParams = LinearLayout.LayoutParams(-2, -2)
-        })
+        }
+        colunaNumero.addView(seloView)
         val numero = texto("0", 88f, Color.WHITE, true).apply {
             fontFeatureSettings = "tnum"
             typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD)
@@ -611,63 +613,64 @@ class MainActivity : Activity() {
         }
         colunaNumero.addView(numero)
         // selo de plantao respirando
-        (colunaNumero.getChildAt(0) as? View)?.let { seloView ->
-            seloView.post {
-                seloView.animate().scaleX(1.07f).scaleY(1.07f).setDuration(750)
+        seloView.post {
+            seloView.animate().scaleX(1.07f).scaleY(1.07f).setDuration(750)
                     .setInterpolator(DecelerateInterpolator())
                     .withEndAction {
                         seloView.animate().scaleX(1f).scaleY(1f).setDuration(750)
                             .setInterpolator(DecelerateInterpolator()).start()
                     }.start()
-            }
         }
         colunaNumero.addView(texto("chamadas barradas hoje", 15f,
             Color.parseColor("#CDE8DD")))
         topoHeroi.addView(colunaNumero, LinearLayout.LayoutParams(0, -2, 1f))
-        val pose = when {
+        fun poseAtual() = when {
             panico -> "panico"
             porteiraAberta -> "aberta"
             emFoco -> "foco"
             else -> "plantao"
         }
-        val mascote = MascoteView(this, pose)
+        val mascote = MascoteView(this, poseAtual())
         topoHeroi.addView(mascote, LinearLayout.LayoutParams(dp(112), dp(112)))
         mascote.post { mascote.animar() }
         heroi.addView(topoHeroi)
         val cancela = CancelaView(this, if (porteiraAberta) 0f else 38f)
         heroi.addView(cancela)
         cancela.post { cancela.animarPara(if (porteiraAberta) 38f else 0f) }
-        heroi.addView(texto(
-            when {
-                panico -> "Pânico ligado: só contatos e VIP passam."
-                porteiraAberta -> "Todo mundo passa por enquanto. A cancela desce sozinha ao acabar o tempo."
-                emFoco -> "Foco ligado: só contatos e VIP passam."
-                hist.isEmpty() -> "Portaria tranquila. Quando o spam tentar, aparece aqui com o motivo."
-                else -> "Tentativas barradas ficam registradas no histórico."
-            },
-            16f, Color.parseColor("#D9ECE3")).apply { setPadding(0, dp(6), 0, dp(8)) })
+        fun descricaoAtual() = when {
+            panico -> "Pânico ligado: só contatos e VIP passam."
+            porteiraAberta -> "Todo mundo passa por enquanto. A cancela desce sozinha ao acabar o tempo."
+            emFoco -> "Foco ligado: só contatos e VIP passam."
+            hist.isEmpty() -> "Portaria tranquila. Quando o spam tentar, aparece aqui com o motivo."
+            else -> "Tentativas barradas ficam registradas no histórico."
+        }
+        val descricaoHeroi = texto(descricaoAtual(), 16f, Color.parseColor("#D9ECE3"))
+            .apply { setPadding(0, dp(6), 0, dp(8)) }
+        heroi.addView(descricaoHeroi)
         heroi.addView(PicoteView(this, Color.argb(120, 205, 232, 221)))
         val nivelNome = when (p.getString("nivel", "equilibrado")) {
             "leve" -> "Leve"; "trancado" -> "Trancado"; else -> "Equilibrado"
         }
-        val regrasLigadas = listOf("so_contatos" to false, "ocultos" to true,
+        fun contarRegras() = listOf("so_contatos" to false, "ocultos" to true,
             "repetidas" to true, "silencio_noite" to false, "panico" to false)
             .count { (chave, padrao) -> p.getBoolean(chave, padrao) }
         val resumo = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             setPadding(0, dp(8), 0, dp(14))
         }
-        fun dado(valor: String, rotulo: String, peso: Float) {
+        fun dado(valor: String, rotulo: String, peso: Float): TextView {
             val coluna = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-            coluna.addView(texto(valor, 20f, Color.WHITE, true).apply {
+            val valorView = texto(valor, 20f, Color.WHITE, true).apply {
                 typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD)
-            })
+            }
+            coluna.addView(valorView)
             coluna.addView(texto(rotulo, 12f, Color.parseColor("#A9CFC2")))
             resumo.addView(coluna, LinearLayout.LayoutParams(0, -2, peso))
+            return valorView
         }
         dado(hist.size.toString(), "no histórico", 1f)
         dado(nivelNome, "nível atual", 1.2f)
-        dado("$regrasLigadas de 5", "regras ligadas", 1f)
+        val regrasValor = dado("${contarRegras()} de 5", "regras ligadas", 1f)
         heroi.addView(resumo)
         // gráfico da semana
         val cal = Calendar.getInstance()
@@ -714,19 +717,34 @@ class MainActivity : Activity() {
             feedback("carimbo"); ativarProtecao()
         })
 
-        // tiles de ação rápida 2x2
+        // tiles de ação rápida 2x2. Tocar num tile atualiza só o estado no
+        // lugar (selo, mascote, descrição, cancela e os tiles); nada de
+        // mostrarAba(0) aqui, que apagava a tela, reconstruía tudo e
+        // reiniciava a animação de entrada a cada toque na cancela.
+        class TileRefs(val raiz: LinearLayout, val topo: LinearLayout,
+                       val subtitulo: TextView, val titulo: String) {
+            var selo: TextView? = null
+        }
+        fun fundoTile(ativo: Boolean) = GradientDrawable().apply {
+            setColor(if (ativo) ativoBg else superficie)
+            cornerRadii = floatArrayOf(dp(22).toFloat(), dp(22).toFloat(),
+                dp(14).toFloat(), dp(14).toFloat(), dp(14).toFloat(), dp(14).toFloat(),
+                dp(14).toFloat(), dp(14).toFloat())
+            setStroke(if (ativo) dp(2) else dp(1), if (ativo) verde else borda)
+        }
+        fun seloLigado() = texto("LIGADO", 10f, Color.parseColor("#102A2C"), true).apply {
+            letterSpacing = 0.12f
+            background = GradientDrawable().apply {
+                setColor(ambar); cornerRadius = dp(6).toFloat()
+            }
+            setPadding(dp(7), dp(4), dp(7), dp(4))
+        }
         fun tile(tipo: String, titulo: String, subtitulo: String, ativo: Boolean,
-                 fundoIcone: Int, corIcone: Int, acao: () -> Unit): LinearLayout {
+                 fundoIcone: Int, corIcone: Int, acao: () -> Unit): TileRefs {
             val t = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(15), dp(16), dp(16))
                 minimumHeight = dp(132)
-                background = GradientDrawable().apply {
-                    setColor(if (ativo) ativoBg else superficie)
-                    cornerRadii = floatArrayOf(dp(22).toFloat(), dp(22).toFloat(),
-                        dp(14).toFloat(), dp(14).toFloat(), dp(14).toFloat(), dp(14).toFloat(),
-                        dp(14).toFloat(), dp(14).toFloat())
-                    setStroke(if (ativo) dp(2) else dp(1), if (ativo) verde else borda)
-                }
+                background = fundoTile(ativo)
                 elevation = dp(1).toFloat()
                 isClickable = true; isFocusable = true
                 contentDescription = "$titulo. $subtitulo"
@@ -738,73 +756,123 @@ class MainActivity : Activity() {
             }
             topoTile.addView(IconeView(this, tipo, fundoIcone, corIcone, 44))
             topoTile.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
-            if (ativo) topoTile.addView(texto("LIGADO", 10f,
-                Color.parseColor("#102A2C"), true).apply {
-                letterSpacing = 0.12f
-                background = GradientDrawable().apply {
-                    setColor(ambar); cornerRadius = dp(6).toFloat()
-                }
-                setPadding(dp(7), dp(4), dp(7), dp(4))
-            })
+            val subtituloView = texto(subtitulo, 14f, if (ativo) verdeEscuro else secundario)
+            val refs = TileRefs(t, topoTile, subtituloView, titulo)
+            if (ativo) { refs.selo = seloLigado(); topoTile.addView(refs.selo) }
             t.addView(topoTile)
             t.addView(texto(titulo, 17f, tinta, true).apply { setPadding(0, dp(11), 0, dp(3)) })
-            t.addView(texto(subtitulo, 14f, if (ativo) verdeEscuro else secundario))
-            return t
+            t.addView(subtituloView)
+            return refs
+        }
+        /** Repinta um tile já na tela: fundo, subtítulo e selo, sem recriar a vista. */
+        fun pintarTile(refs: TileRefs, subtitulo: String, ativo: Boolean) {
+            refs.raiz.background = fundoTile(ativo)
+            refs.subtitulo.text = subtitulo
+            refs.subtitulo.setTextColor(if (ativo) verdeEscuro else secundario)
+            refs.raiz.contentDescription = "${refs.titulo}. $subtitulo"
+            if (ativo && refs.selo == null) {
+                refs.selo = seloLigado(); refs.topo.addView(refs.selo)
+            } else if (!ativo && refs.selo != null) {
+                refs.topo.removeView(refs.selo); refs.selo = null
+            }
         }
         fun restante(ate: Long): String {
             val min = ((ate - agora) / 60000).coerceAtLeast(1)
             return if (min >= 60) "faltam ${min / 60}h${if (min % 60 > 0) " ${min % 60}min" else ""}"
                    else "faltam $min min"
         }
+        lateinit var tilePorteira: TileRefs
+        lateinit var tileFoco: TileRefs
+        lateinit var tileNoite: TileRefs
+        lateinit var tilePanico: TileRefs
+        /** Atualiza só o que o estado muda, nas vistas que já estão na tela.
+         *  A cancela anima a partir do ângulo atual; mascote, gráfico, número
+         *  e entrada escalonada seguem sem reiniciar. */
+        fun atualizarEstado() {
+            agora = System.currentTimeMillis()
+            seloView.text = "●  ${seloAtual()}"
+            seloView.background = GradientDrawable().apply {
+                setColor(if (panico) Color.parseColor("#FFB4A6") else ambar)
+                cornerRadius = dp(7).toFloat()
+            }
+            mascote.pose = poseAtual()
+            descricaoHeroi.text = descricaoAtual()
+            regrasValor.text = "${contarRegras()} de 5"
+            cancela.animarPara(if (porteiraAberta) 38f else 0f)
+            pintarTile(tilePorteira,
+                if (porteiraAberta) restante(p.getLong("liberado_ate", 0L)) + " · toque p/ fechar"
+                else "10 min, todo mundo passa", porteiraAberta)
+            pintarTile(tileFoco,
+                if (emFoco) restante(p.getLong("foco_ate", 0L)) + " · toque p/ encerrar"
+                else "1 hora, só contatos", emFoco)
+            pintarTile(tileNoite,
+                if (noite) "ligado · 22h às 7h" else "22h às 7h, só contatos", noite)
+            pintarTile(tilePanico,
+                if (panico) "ligado · toque p/ desligar" else "barra todo não-contato", panico)
+            WidgetPorteiro.atualizarTodos(this)
+        }
         val linha1 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        linha1.addView(tile("porteira", "Abrir porteira",
+        tilePorteira = tile("porteira", "Abrir porteira",
             if (porteiraAberta) restante(p.getLong("liberado_ate", 0L)) + " · toque p/ fechar"
             else "10 min, todo mundo passa", porteiraAberta,
             Color.parseColor("#FBEBC2"), Color.parseColor("#7A5600")) {
+            agora = System.currentTimeMillis()
             if (porteiraAberta) {
-                p.edit().putLong("liberado_ate", 0L).apply()
+                p.edit().putLong("liberado_ate", 0L).apply(); porteiraAberta = false
                 feedback("cancela"); aviso("Porteira fechada")
             } else {
                 p.edit().putLong("liberado_ate", agora + 10 * 60 * 1000L).apply()
+                porteiraAberta = true
                 feedback("cancela"); aviso("Porteira aberta por 10 minutos")
             }
-            mostrarAba(0)
-        }.apply { layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
-            .apply { rightMargin = dp(6); bottomMargin = dp(12) } })
-        linha1.addView(tile("foco", "Modo foco",
+            atualizarEstado()
+        }
+        linha1.addView(tilePorteira.raiz.apply {
+            layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+                .apply { rightMargin = dp(6); bottomMargin = dp(12) } })
+        tileFoco = tile("foco", "Modo foco",
             if (emFoco) restante(p.getLong("foco_ate", 0L)) + " · toque p/ encerrar"
             else "1 hora, só contatos", emFoco,
             Color.parseColor("#D9ECE3"), Color.parseColor("#084C3E")) {
+            agora = System.currentTimeMillis()
             if (emFoco) {
-                p.edit().putLong("foco_ate", 0L).apply(); feedback("tick"); aviso("Modo foco encerrado")
+                p.edit().putLong("foco_ate", 0L).apply(); emFoco = false
+                feedback("tick"); aviso("Modo foco encerrado")
             } else {
-                p.edit().putLong("foco_ate", agora + 60 * 60 * 1000L).apply()
+                p.edit().putLong("foco_ate", agora + 60 * 60 * 1000L).apply(); emFoco = true
                 feedback("tick"); aviso("Modo foco ligado por 1 hora")
             }
-            mostrarAba(0)
-        }.apply { layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
-            .apply { leftMargin = dp(6); bottomMargin = dp(12) } })
+            atualizarEstado()
+        }
+        linha1.addView(tileFoco.raiz.apply {
+            layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+                .apply { leftMargin = dp(6); bottomMargin = dp(12) } })
         conteudo.addView(linha1)
 
-        val noite = p.getBoolean("silencio_noite", false)
         val linha2 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        linha2.addView(tile("noite", "Silêncio à noite",
+        tileNoite = tile("noite", "Silêncio à noite",
             if (noite) "ligado · 22h às 7h" else "22h às 7h, só contatos", noite,
             Color.parseColor("#DCE8EC"), Color.parseColor("#0E2A2E")) {
-            p.edit().putBoolean("silencio_noite", !noite).apply(); feedback("tick")
-            aviso(if (!noite) "Silêncio à noite ligado" else "Silêncio à noite desligado")
-            mostrarAba(0)
-        }.apply { layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
-            .apply { rightMargin = dp(6); bottomMargin = dp(12) } })
-        linha2.addView(tile("panico", "Pânico",
+            noite = !noite
+            p.edit().putBoolean("silencio_noite", noite).apply(); feedback("tick")
+            aviso(if (noite) "Silêncio à noite ligado" else "Silêncio à noite desligado")
+            atualizarEstado()
+        }
+        linha2.addView(tileNoite.raiz.apply {
+            layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+                .apply { rightMargin = dp(6); bottomMargin = dp(12) } })
+        tilePanico = tile("panico", "Pânico",
             if (panico) "ligado · toque p/ desligar" else "barra todo não-contato", panico,
             Color.parseColor("#F8E3DF"), Color.parseColor("#B93425")) {
-            p.edit().putBoolean("panico", !panico).apply()
-            feedback(if (!panico) "carimbo" else "tick")
-            aviso(if (!panico) "Pânico ligado" else "Pânico desligado")
-            mostrarAba(0)
-        }.apply { layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
-            .apply { leftMargin = dp(6); bottomMargin = dp(12) } })
+            panico = !panico
+            p.edit().putBoolean("panico", panico).apply()
+            feedback(if (panico) "carimbo" else "tick")
+            aviso(if (panico) "Pânico ligado" else "Pânico desligado")
+            atualizarEstado()
+        }
+        linha2.addView(tilePanico.raiz.apply {
+            layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+                .apply { leftMargin = dp(6); bottomMargin = dp(12) } })
         conteudo.addView(linha2)
 
         atualizar()
@@ -1476,7 +1544,7 @@ class MainActivity : Activity() {
     private fun aviso(t: String) = Toast.makeText(this, t, Toast.LENGTH_SHORT).show()
 
     private fun atualizar() {
-        val versaoAtual = 19 // versao 1.9
+        val versaoAtual = 20 // versao 2.0
         val aviso = texto("Procurando atualização...", 14f, secundario)
         conteudo.addView(aviso)
         thread {
@@ -1484,7 +1552,7 @@ class MainActivity : Activity() {
                 val conexao = URL(
                     "https://api.github.com/repos/Infinity669/bloqueia-chamadas/releases/latest")
                     .openConnection().apply {
-                        setRequestProperty("User-Agent", "PorteiroDeChamadas/1.9")
+                        setRequestProperty("User-Agent", "PorteiroDeChamadas/2.0")
                         connectTimeout = 8000; readTimeout = 8000
                     }
                 val json = conexao.getInputStream().bufferedReader().readText()
@@ -1503,7 +1571,7 @@ class MainActivity : Activity() {
                                 try {
                                     val arquivo = java.io.File(cacheDir, "atualizacao.apk")
                                     val dl = URL(link).openConnection().apply {
-                                        setRequestProperty("User-Agent", "PorteiroDeChamadas/1.9")
+                                        setRequestProperty("User-Agent", "PorteiroDeChamadas/2.0")
                                     }
                                     dl.getInputStream().use { entrada ->
                                         arquivo.outputStream().use { entrada.copyTo(it) }
@@ -1537,7 +1605,7 @@ class MainActivity : Activity() {
                                 }
                             }
                         }
-                    } else aviso.text = "Você está na versão mais nova, 1.9."
+                    } else aviso.text = "Você está na versão mais nova, 2.0."
                 }
             } catch (e: Exception) {
                 runOnUiThread { aviso.text = "Sem conexão para procurar atualização." }
