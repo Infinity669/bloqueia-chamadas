@@ -8,8 +8,12 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Typeface
+import android.provider.Settings
+import android.view.MotionEvent
 import android.view.View
+import android.view.animation.DecelerateInterpolator
 import android.view.animation.LinearInterpolator
+import kotlin.math.cos
 import kotlin.math.sin
 
 /**
@@ -19,9 +23,29 @@ import kotlin.math.sin
  * dormindo (olhos fechados, quepe torto, zzz).
  */
 class MascoteView(ctx: Context, poseInicial: String) : View(ctx) {
-    /** Trocar a pose só redesenha; a animação de respiração segue rodando. */
+    /** Trocar a pose só redesenha; a animação de respiração segue rodando.
+     *  Mudança de estado de verdade faz ele reagir com um pulinho. */
     var pose: String = poseInicial
+        set(v) {
+            val mudou = v != field
+            field = v; invalidate()
+            if (mudou && isAttachedToWindow) reagir()
+        }
+    /** Olhar seguindo o dedo: -1 esquerda, 1 direita. */
+    var olharX = 0f
         set(v) { field = v; invalidate() }
+    var olharY = 0f
+        set(v) { field = v; invalidate() }
+    /** Cabeça inclinando conforme o dedo arrasta sobre ele. */
+    var inclinacao = 0f
+        set(v) { field = v; invalidate() }
+    /** Tonto de tanto toque: 1 logo depois, cai até 0. */
+    var tonto = 0f
+        set(v) { field = v; invalidate() }
+    private var ultimoToque = 0L
+    private val toquesRecentes = mutableListOf<Long>()
+    private var animadorTonto: ValueAnimator? = null
+    private var animadorOlhar: ValueAnimator? = null
     private val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND
     }
@@ -37,8 +61,104 @@ class MascoteView(ctx: Context, poseInicial: String) : View(ctx) {
         set(v) { field = v; invalidate() }
 
     private var animador: ValueAnimator? = null
+    private var animadorPulo: ValueAnimator? = null
+    private var animadorBrilhos: ValueAnimator? = null
+    /** Pulo de reação ao toque: 0 parado, sobe e volta com a curva do seno. */
+    var pulo = 0f
+        set(v) { field = v; invalidate() }
+    /** Brilhos ao redor da cabeça depois do toque: 0 nasce, 1 some. */
+    var brilhos = 1f
+        set(v) { field = v; invalidate() }
+    /** Chamado quando o Daniel toca no mascote. */
+    var aoTocar: (() -> Unit)? = null
+
+    init {
+        isClickable = true
+        contentDescription = "Mascote porteiro. Toque para ele falar, arraste para ele olhar, toque duas vezes para ele girar."
+    }
+
+    override fun onTouchEvent(evento: MotionEvent): Boolean {
+        when (evento.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                parent?.requestDisallowInterceptTouchEvent(true)
+                olharPara(evento.x, evento.y)
+                val agora = System.currentTimeMillis()
+                // toque duplo: gira de alegria
+                if (agora - ultimoToque < 360) {
+                    animate().rotationBy(360f).setDuration(620)
+                        .setInterpolator(android.view.animation.OvershootInterpolator(1.4f))
+                        .start()
+                }
+                ultimoToque = agora
+                // tocou demais, rápido demais: fica tonto
+                toquesRecentes.add(agora)
+                toquesRecentes.removeAll { agora - it > 2200 }
+                if (toquesRecentes.size >= 6 && tonto == 0f) ficarTonto()
+                reagir(); aoTocar?.invoke(); return true
+            }
+            MotionEvent.ACTION_MOVE -> { olharPara(evento.x, evento.y); return true }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                parent?.requestDisallowInterceptTouchEvent(false)
+                soltarOlhar(); return true
+            }
+        }
+        return super.onTouchEvent(evento)
+    }
+
+    /** Olhos e cabeça acompanham o dedo sobre o mascote. */
+    private fun olharPara(x: Float, y: Float) {
+        animadorOlhar?.cancel()
+        olharX = ((x / width.coerceAtLeast(1)) * 2f - 1f).coerceIn(-1f, 1f)
+        olharY = ((y / height.coerceAtLeast(1)) * 2f - 1f).coerceIn(-1f, 1f)
+        inclinacao = olharX * 7f
+    }
+
+    private fun soltarOlhar() {
+        val deX = olharX; val deY = olharY; val deI = inclinacao
+        animadorOlhar?.cancel()
+        animadorOlhar = ValueAnimator.ofFloat(1f, 0f).apply {
+            duration = 520
+            interpolator = android.view.animation.OvershootInterpolator(1.8f)
+            addUpdateListener {
+                val f = it.animatedValue as Float
+                olharX = deX * f; olharY = deY * f; inclinacao = deI * f
+            }
+            start()
+        }
+    }
+
+    private fun ficarTonto() {
+        toquesRecentes.clear()
+        animadorTonto?.cancel()
+        tonto = 1f
+        animadorTonto = ValueAnimator.ofFloat(1f, 0f).apply {
+            duration = 1900; interpolator = DecelerateInterpolator()
+            addUpdateListener { tonto = it.animatedValue as Float }
+            start()
+        }
+    }
+
+    /** Pulo com squash e chuva de brilhos, sem parar a respiração. */
+    fun reagir() {
+        animadorPulo?.cancel(); animadorBrilhos?.cancel()
+        animadorPulo = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 640; interpolator = DecelerateInterpolator()
+            addUpdateListener { pulo = it.animatedValue as Float }
+            start()
+        }
+        brilhos = 0f
+        animadorBrilhos = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 850; interpolator = DecelerateInterpolator()
+            addUpdateListener { brilhos = it.animatedValue as Float }
+            start()
+        }
+    }
 
     fun animar() {
+        // respeita a remoção de animações do sistema
+        val escala = Settings.Global.getFloat(context.contentResolver,
+            Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
+        if (escala == 0f) return
         animador?.cancel()
         animador = ValueAnimator.ofFloat(0f, (Math.PI * 2).toFloat()).apply {
             duration = 2400
@@ -50,7 +170,8 @@ class MascoteView(ctx: Context, poseInicial: String) : View(ctx) {
     }
 
     override fun onDetachedFromWindow() {
-        animador?.cancel()
+        animador?.cancel(); animadorPulo?.cancel(); animadorBrilhos?.cancel()
+        animadorTonto?.cancel(); animadorOlhar?.cancel()
         super.onDetachedFromWindow()
     }
 
@@ -70,8 +191,15 @@ class MascoteView(ctx: Context, poseInicial: String) : View(ctx) {
         val sombra = 30f * u - balanco * 0.9f
         c.drawOval(RectF(50f * u - sombra, 95f * u, 50f * u + sombra, 100f * u), p)
         c.save()
+        // pulo do toque: sobe, estica no ar e achata ao pousar
+        val alturaPulo = sin(pulo * Math.PI).toFloat()
+        c.translate(0f, -alturaPulo * 11f * u)
+        val squash = 1f + alturaPulo * 0.07f -
+            (if (pulo > 0.82f) (pulo - 0.82f) / 0.18f * 0.10f else 0f)
+        c.scale(2f - squash, squash, 50f * u, 98f * u)
         // cabecinha inclinando de leve, vivo
-        c.rotate(sin(fase.toDouble()).toFloat() * 1.6f, 50f * u, 62f * u)
+        c.rotate(sin(fase.toDouble()).toFloat() * 1.6f + inclinacao +
+            sin(fase.toDouble() * 3).toFloat() * 5f * tonto, 50f * u, 62f * u)
         if (pose == "dormindo") c.rotate(-4f, 50f * u, 55f * u)
         c.translate(0f, balanco * 0.35f)
 
@@ -160,14 +288,30 @@ class MascoteView(ctx: Context, poseInicial: String) : View(ctx) {
             }
             else -> {
                 val piscando = (fase % (Math.PI * 2).toFloat()) > 5.85f
-                if (piscando) {
+                if (tonto > 0.25f) {
+                    // olhos em espiral de desenho animado
+                    p.style = Paint.Style.STROKE; p.strokeWidth = 2f * u
+                    for (cxOlho in listOf(42f, 58f)) {
+                        var anterior: Pair<Float, Float>? = null
+                        for (passo in 0..28) {
+                            val ang = passo * 0.55f + fase * 2f
+                            val raio = passo * 0.16f * u
+                            val px = cxOlho * u + cos(ang.toDouble()).toFloat() * raio
+                            val py = 41f * u + sin(ang.toDouble()).toFloat() * raio
+                            anterior?.let { c.drawLine(it.first, it.second, px, py, p) }
+                            anterior = px to py
+                        }
+                    }
+                } else if (piscando) {
                     p.style = Paint.Style.STROKE; p.strokeWidth = 2.6f * u
                     c.drawLine(38.5f * u, 41f * u, 45.5f * u, 41f * u, p)
                     c.drawLine(54.5f * u, 41f * u, 61.5f * u, 41f * u, p)
                 } else {
                     p.style = Paint.Style.FILL
-                    c.drawCircle(42f * u, 41f * u, 2.6f * u, p)
-                    c.drawCircle(58f * u, 41f * u, 2.6f * u, p)
+                    c.drawCircle((42f + olharX * 2.6f) * u,
+                        (41f + olharY * 1.8f) * u, 2.6f * u, p)
+                    c.drawCircle((58f + olharX * 2.6f) * u,
+                        (41f + olharY * 1.8f) * u, 2.6f * u, p)
                 }
                 p.style = Paint.Style.STROKE; p.strokeWidth = 2.6f * u
                 c.drawArc(RectF(43f * u, 44f * u, 57f * u, 54f * u), 25f, 130f, false, p)
@@ -225,5 +369,43 @@ class MascoteView(ctx: Context, poseInicial: String) : View(ctx) {
             }
         }
         c.restore()
+        if (tonto > 0f) {
+            p.style = Paint.Style.FILL
+            for (i in 0 until 3) {
+                val ang = fase * 2.2f + i * (Math.PI * 2 / 3)
+                val bx = 50f * u + cos(ang).toFloat() * 24f * u
+                val by = 16f * u + sin(ang).toFloat() * 6f * u
+                val tam = 4.2f * u * tonto
+                p.color = Color.argb((tonto * 240).toInt(), 232, 163, 23)
+                val estrela = Path().apply {
+                    moveTo(bx, by - tam); lineTo(bx + tam * 0.35f, by - tam * 0.35f)
+                    lineTo(bx + tam, by); lineTo(bx + tam * 0.35f, by + tam * 0.35f)
+                    lineTo(bx, by + tam); lineTo(bx - tam * 0.35f, by + tam * 0.35f)
+                    lineTo(bx - tam, by); lineTo(bx - tam * 0.35f, by - tam * 0.35f)
+                    close()
+                }
+                c.drawPath(estrela, p)
+            }
+        }
+        // brilhos do toque: estrelinhas âmbar voando da cabeça
+        if (brilhos < 1f) {
+            p.style = Paint.Style.FILL
+            for (i in 0 until 9) {
+                val ang = i * (Math.PI * 2 / 9) + 0.4
+                val raio = (16f + brilhos * 30f) * u
+                val bx = 50f * u + cos(ang).toFloat() * raio
+                val by = 34f * u + sin(ang).toFloat() * raio * 0.8f - brilhos * 8f * u
+                val tam = (3.4f * (1f - brilhos) + 0.8f) * u
+                p.color = Color.argb(((1f - brilhos) * 235).toInt(), 232, 163, 23)
+                val estrela = Path().apply {
+                    moveTo(bx, by - tam); lineTo(bx + tam * 0.35f, by - tam * 0.35f)
+                    lineTo(bx + tam, by); lineTo(bx + tam * 0.35f, by + tam * 0.35f)
+                    lineTo(bx, by + tam); lineTo(bx - tam * 0.35f, by + tam * 0.35f)
+                    lineTo(bx - tam, by); lineTo(bx - tam * 0.35f, by - tam * 0.35f)
+                    close()
+                }
+                c.drawPath(estrela, p)
+            }
+        }
     }
 }

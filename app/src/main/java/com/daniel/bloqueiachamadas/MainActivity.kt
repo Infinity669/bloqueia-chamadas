@@ -53,6 +53,52 @@ class CancelaView(ctx: Context, anguloInicial: Float) : View(ctx) {
     private val osso = Color.parseColor("#F7F4EE")
     private val petroleo = Color.parseColor("#0B3B3A")
 
+    /** Estado real da porteira, pra saber pra onde voltar se o arrasto cancelar. */
+    var aberta = anguloInicial > 19f
+    /** Chamado ao soltar o arrasto ou tocar: true = levantou, false = baixou. */
+    var aoSoltar: ((Boolean) -> Unit)? = null
+    private var toqueY = 0f
+    private var anguloNoToque = 0f
+    private var arrastou = false
+
+    init {
+        isClickable = true
+        contentDescription = "Cancela da portaria. Arraste para cima para abrir, " +
+            "para baixo para fechar, ou toque para alternar."
+    }
+
+    override fun onTouchEvent(evento: MotionEvent): Boolean {
+        val dens = resources.displayMetrics.density
+        when (evento.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                animadorBraco?.cancel()
+                toqueY = evento.y; anguloNoToque = angulo; arrastou = false
+                parent?.requestDisallowInterceptTouchEvent(true)
+                return true
+            }
+            MotionEvent.ACTION_MOVE -> {
+                val dy = (toqueY - evento.y) / dens
+                if (kotlin.math.abs(dy) > 6f) arrastou = true
+                // o braço segue o dedo, com resistência nas pontas
+                angulo = (anguloNoToque + dy * 0.55f).coerceIn(-3f, 44f)
+                return true
+            }
+            MotionEvent.ACTION_UP -> {
+                parent?.requestDisallowInterceptTouchEvent(false)
+                val alvoAberta = if (!arrastou) !aberta else angulo > 19f
+                animarPara(if (alvoAberta) 38f else 0f)
+                aoSoltar?.invoke(alvoAberta)
+                return true
+            }
+            MotionEvent.ACTION_CANCEL -> {
+                parent?.requestDisallowInterceptTouchEvent(false)
+                animarPara(if (aberta) 38f else 0f)
+                return true
+            }
+        }
+        return super.onTouchEvent(evento)
+    }
+
     fun animarPara(alvo: Float) {
         animadorBraco?.cancel()
         animadorBraco = ValueAnimator.ofFloat(angulo, alvo).apply {
@@ -91,6 +137,15 @@ class CancelaView(ctx: Context, anguloInicial: Float) : View(ctx) {
         val baseY = height - 14f * dens
         val pivoX = 34f * dens
         val pivoY = baseY - 34f * dens
+        // vagalumes da guarita: pontinhos vivos piscando no fundo do herói
+        tinta.style = Paint.Style.FILL
+        val pontos = listOf(0.16f to 0.16f, 0.38f to 0.08f, 0.58f to 0.20f,
+            0.76f to 0.10f, 0.90f to 0.26f, 0.48f to 0.34f, 0.68f to 0.40f)
+        pontos.forEachIndexed { i, (fx, fy) ->
+            val pulso = (kotlin.math.sin(brilho * 6.28f + i * 1.7f) * 0.5f + 0.5f)
+            tinta.color = Color.argb((26 + pulso * 66).toInt(), 255, 214, 110)
+            c.drawCircle(width * fx, height * fy, (1.6f + pulso * 1.5f) * dens, tinta)
+        }
         // chão
         tinta.color = Color.argb(70, 247, 244, 238)
         tinta.strokeWidth = 3f * dens; tinta.style = Paint.Style.STROKE
@@ -140,6 +195,20 @@ class PicoteView(ctx: Context, private val cor: Int) : View(ctx) {
     private val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND
     }
+    private var fase = 0f
+        set(v) { field = v; invalidate() }
+    private var animador: ValueAnimator? = null
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        animador?.cancel()
+        animador = ValueAnimator.ofFloat(0f, 14f).apply {
+            duration = 2600; repeatCount = ValueAnimator.INFINITE
+            interpolator = LinearInterpolator()
+            addUpdateListener { fase = it.animatedValue as Float }
+            start()
+        }
+    }
+    override fun onDetachedFromWindow() { animador?.cancel(); super.onDetachedFromWindow() }
     override fun onMeasure(w: Int, h: Int) {
         setMeasuredDimension(MeasureSpec.getSize(w),
             (10 * resources.displayMetrics.density).toInt())
@@ -147,7 +216,7 @@ class PicoteView(ctx: Context, private val cor: Int) : View(ctx) {
     override fun onDraw(c: Canvas) {
         val dens = resources.displayMetrics.density
         p.color = cor; p.strokeWidth = 2f * dens
-        p.pathEffect = DashPathEffect(floatArrayOf(7f * dens, 7f * dens), 0f)
+        p.pathEffect = DashPathEffect(floatArrayOf(7f * dens, 7f * dens), fase * dens)
         c.drawLine(0f, height / 2f, width.toFloat(), height / 2f, p)
     }
 }
@@ -155,18 +224,34 @@ class PicoteView(ctx: Context, private val cor: Int) : View(ctx) {
 /** Faixa listrada curta de sinalização, assinatura visual da guarita. */
 class FaixaView(ctx: Context) : View(ctx) {
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+    private var fase = 0f
+        set(v) { field = v; invalidate() }
+    private var animador: ValueAnimator? = null
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        animador?.cancel()
+        animador = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 1400; repeatCount = ValueAnimator.INFINITE
+            interpolator = LinearInterpolator()
+            addUpdateListener { fase = it.animatedValue as Float }
+            start()
+        }
+    }
+    override fun onDetachedFromWindow() { animador?.cancel(); super.onDetachedFromWindow() }
     override fun onMeasure(w: Int, h: Int) {
         val dens = resources.displayMetrics.density
         setMeasuredDimension((64 * dens).toInt(), (7 * dens).toInt())
     }
     override fun onDraw(c: Canvas) {
         val dens = resources.displayMetrics.density
-        val cores = listOf("#E8A317", "#0B3336", "#E8A317", "#0B3336", "#E8A317")
-        val passo = width / cores.size.toFloat()
-        cores.forEachIndexed { i, cor ->
-            p.color = Color.parseColor(cor)
+        val cores = listOf("#E8A317", "#0B3336")
+        val passo = width / 5f
+        // listras marchando devagar, como faixa de sinalização viva
+        val desloc = fase * passo * 2f
+        for (i in -2 until 7) {
+            p.color = Color.parseColor(cores[((i % 2) + 2) % 2])
             c.save()
-            c.translate(i * passo, 0f)
+            c.translate(i * passo + desloc, 0f)
             c.skew(-0.45f, 0f)
             c.drawRect(RectF(2f * dens, 0f, passo - 1f * dens, height.toFloat()), p)
             c.restore()
@@ -211,7 +296,35 @@ class SemanaView(ctx: Context, private val valores: IntArray,
                  private val rotulos: List<String>) : View(ctx) {
     var progresso = 0f
         set(v) { field = v; invalidate() }
+    /** Barra tocada pelo dedo, destacada no desenho. */
+    var selecionado = 6
+        set(v) { field = v; invalidate() }
+    var aoTocarBarra: ((Int, Int, String) -> Unit)? = null
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+
+    init {
+        isClickable = true
+        contentDescription = "Gráfico dos últimos 7 dias. Toque numa barra para ver o valor."
+    }
+
+    override fun onTouchEvent(evento: MotionEvent): Boolean {
+        if (evento.actionMasked == MotionEvent.ACTION_DOWN ||
+            evento.actionMasked == MotionEvent.ACTION_MOVE) {
+            parent?.requestDisallowInterceptTouchEvent(true)
+            val indice = (evento.x / (width / 7f)).toInt().coerceIn(0, 6)
+            if (indice != selecionado) {
+                selecionado = indice
+                aoTocarBarra?.invoke(indice, valores[indice], rotulos[indice])
+            }
+            return true
+        }
+        if (evento.actionMasked == MotionEvent.ACTION_UP ||
+            evento.actionMasked == MotionEvent.ACTION_CANCEL) {
+            parent?.requestDisallowInterceptTouchEvent(false)
+            return true
+        }
+        return super.onTouchEvent(evento)
+    }
 
     private var animador: ValueAnimator? = null
     fun animar() {
@@ -244,11 +357,22 @@ class SemanaView(ctx: Context, private val valores: IntArray,
             val mola = 1f + 0.12f * kotlin.math.sin(local * Math.PI).toFloat() * (1f - local)
             val altura = (alturaTotal * local * mola).coerceAtLeast(4f * dens)
             p.style = Paint.Style.FILL
-            p.color = if (i == 6) Color.parseColor("#E8A317")
-                      else Color.argb(190, 221, 240, 233)
-            c.drawRoundRect(RectF(cx - larguraBarra / 2, areaBarra - altura,
-                cx + larguraBarra / 2, areaBarra), 6f * dens, 6f * dens, p)
-            if (valores[i] > 0 && local > 0.55f) {
+            p.color = when {
+                i == selecionado -> Color.parseColor("#E8A317")
+                i == 6 -> Color.argb(235, 232, 163, 23)
+                else -> Color.argb(150, 221, 240, 233)
+            }
+            val largura = if (i == selecionado) larguraBarra * 1.22f else larguraBarra
+            c.drawRoundRect(RectF(cx - largura / 2, areaBarra - altura,
+                cx + largura / 2, areaBarra), 6f * dens, 6f * dens, p)
+            if (i == selecionado) {
+                p.style = Paint.Style.STROKE; p.strokeWidth = 2f * dens
+                p.color = Color.parseColor("#F7F4EE")
+                c.drawRoundRect(RectF(cx - largura / 2, areaBarra - altura,
+                    cx + largura / 2, areaBarra), 6f * dens, 6f * dens, p)
+                p.style = Paint.Style.FILL
+            }
+            if ((valores[i] > 0 || i == selecionado) && local > 0.55f) {
                 p.color = Color.argb(((local - 0.55f) / 0.45f * 255).toInt(), 255, 255, 255)
                 p.textSize = 11f * dens
                 p.typeface = Typeface.create("sans-serif", Typeface.BOLD)
@@ -280,6 +404,13 @@ class MainActivity : Activity() {
     private var abaAtual = 0
     private lateinit var conteudo: LinearLayout
     private lateinit var barraAbas: LinearLayout
+    private lateinit var rolagem: ScrollView
+    private val relogio = android.os.Handler(android.os.Looper.getMainLooper())
+    private var tarefaContagem: Runnable? = null
+    // deslize horizontal entre abas, seguindo o dedo
+    private var toqueX = 0f
+    private var toqueY = 0f
+    private var arrastandoAba = false
     private var sons: SoundPool? = null
     private val somIds = mutableMapOf<String, Int>()
     private val sonsProntos = mutableSetOf<Int>()
@@ -313,7 +444,7 @@ class MainActivity : Activity() {
         val raiz = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; setBackgroundColor(fundo)
         }
-        val rolagem = ScrollView(this)
+        rolagem = ScrollView(this)
         conteudo = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(20), dp(20), dp(20))
         }
@@ -330,7 +461,56 @@ class MainActivity : Activity() {
         else mostrarAba(0)
     }
 
-    override fun onDestroy() { sons?.release(); super.onDestroy() }
+    override fun onDestroy() {
+        tarefaContagem?.let { relogio.removeCallbacks(it) }
+        sons?.release(); super.onDestroy()
+    }
+
+    /** Deslizar o dedo pro lado troca de aba, com a tela seguindo o dedo.
+     *  Só assume o gesto quando ele é claramente horizontal, pra não brigar
+     *  com a rolagem vertical, com a cancela arrastável nem com interruptores. */
+    override fun dispatchTouchEvent(evento: MotionEvent): Boolean {
+        when (evento.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                toqueX = evento.x; toqueY = evento.y; arrastandoAba = false
+            }
+            MotionEvent.ACTION_MOVE -> {
+                val dx = evento.x - toqueX
+                val dy = evento.y - toqueY
+                if (!arrastandoAba && barraAbas.visibility == View.VISIBLE &&
+                    kotlin.math.abs(dx) > dp(46) &&
+                    kotlin.math.abs(dx) > kotlin.math.abs(dy) * 1.9f) {
+                    arrastandoAba = true
+                    // cancela o toque nos filhos pra nada ficar pressionado
+                    val cancelar = MotionEvent.obtain(evento).apply {
+                        action = MotionEvent.ACTION_CANCEL
+                    }
+                    super.dispatchTouchEvent(cancelar); cancelar.recycle()
+                }
+                if (arrastandoAba) {
+                    conteudo.translationX = dx * 0.5f
+                    conteudo.alpha = 1f -
+                        (kotlin.math.abs(dx) / dp(640).toFloat()).coerceAtMost(0.28f)
+                    return true
+                }
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                if (arrastandoAba) {
+                    val dx = evento.x - toqueX
+                    arrastandoAba = false
+                    when {
+                        dx < -dp(84) && abaAtual < 3 -> { feedback("tick"); mostrarAba(abaAtual + 1) }
+                        dx > dp(84) && abaAtual > 0 -> { feedback("tick"); mostrarAba(abaAtual - 1) }
+                        else -> conteudo.animate().translationX(0f).alpha(1f)
+                            .setDuration(300)
+                            .setInterpolator(OvershootInterpolator(1.6f)).start()
+                    }
+                    return true
+                }
+            }
+        }
+        return super.dispatchTouchEvent(evento)
+    }
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
     private fun prefs() = getSharedPreferences("bloqueio", Context.MODE_PRIVATE)
@@ -506,7 +686,18 @@ class MainActivity : Activity() {
                     if (i > 0) leftMargin = dp(4)
                     if (i < 3) rightMargin = dp(4)
                 }
-                setOnClickListener { if (i != abaAtual) { feedback("tick"); mostrarAba(i) } }
+                setOnClickListener {
+                    if (i != abaAtual) { feedback("tick"); mostrarAba(i) }
+                    else {
+                        feedback("tick")
+                        rolagem.smoothScrollTo(0, 0)
+                        animate().scaleX(1.1f).scaleY(1.1f).setDuration(130)
+                            .withEndAction {
+                                animate().scaleX(1f).scaleY(1f).setDuration(320)
+                                    .setInterpolator(OvershootInterpolator(2.8f)).start()
+                            }.start()
+                    }
+                }
             }
             pressionavel(aba)
             if (ativo) aba.post {
@@ -514,7 +705,25 @@ class MainActivity : Activity() {
                 aba.animate().scaleX(1f).scaleY(1f).setDuration(380)
                     .setInterpolator(OvershootInterpolator(2.8f)).start()
             }
-            aba.addView(IconeView(this, icone, Color.TRANSPARENT, cor, 26))
+            val caixaIcone = FrameLayout(this)
+            caixaIcone.addView(IconeView(this, icone, Color.TRANSPARENT, cor, 26))
+            if (i == 1) {
+                val agoraMs = System.currentTimeMillis()
+                val hojeQtd = historico().count { agoraMs - it.first < 24 * 60 * 60 * 1000L }
+                if (hojeQtd > 0) caixaIcone.addView(
+                    texto(hojeQtd.toString(), 10f, Color.parseColor("#102A2C"), true).apply {
+                        gravity = Gravity.CENTER
+                        background = GradientDrawable().apply {
+                            setColor(ambar); cornerRadius = 999f
+                        }
+                        setPadding(dp(5), dp(1), dp(5), dp(1))
+                        layoutParams = FrameLayout.LayoutParams(-2, -2).apply {
+                            gravity = Gravity.TOP or Gravity.END
+                            topMargin = -dp(3); rightMargin = -dp(7)
+                        }
+                    })
+            }
+            aba.addView(caixaIcone)
             aba.addView(texto(nome, 13f, cor, ativo).apply {
                 gravity = Gravity.CENTER; setPadding(0, dp(2), 0, 0)
             })
@@ -523,6 +732,8 @@ class MainActivity : Activity() {
     }
 
     private fun mostrarAba(i: Int) {
+        tarefaContagem?.let { relogio.removeCallbacks(it) }
+        tarefaContagem = null
         val direcao = when {
             i > abaAtual -> 1
             i < abaAtual -> -1
@@ -623,6 +834,37 @@ class MainActivity : Activity() {
         }
         colunaNumero.addView(texto("chamadas barradas hoje", 15f,
             Color.parseColor("#CDE8DD")))
+        seloView.isClickable = true
+        seloView.contentDescription = "Estado da portaria. Toque para ouvir o porteiro."
+        seloView.setOnClickListener {
+            feedback("carimbo")
+            seloView.animate().scaleX(1.16f).scaleY(1.16f).setDuration(120)
+                .withEndAction {
+                    seloView.animate().scaleX(1f).scaleY(1f).setDuration(340)
+                        .setInterpolator(OvershootInterpolator(3f)).start()
+                }.start()
+            aviso(when {
+                panico -> "Bloqueio total: só contatos e VIP"
+                porteiraAberta -> "Porteira aberta, todo mundo passa"
+                emFoco -> "Modo foco: só contatos e VIP"
+                else -> "De plantão, barrando spam"
+            })
+        }
+        numero.isClickable = true
+        numero.contentDescription = "Chamadas barradas hoje. Toque para contar de novo."
+        numero.setOnClickListener {
+            feedback("tick")
+            numero.animate().scaleX(1.08f).scaleY(1.08f).setDuration(120)
+                .withEndAction {
+                    numero.animate().scaleX(1f).scaleY(1f).setDuration(320)
+                        .setInterpolator(OvershootInterpolator(2.6f)).start()
+                }.start()
+            if (hoje > 0) ValueAnimator.ofInt(0, hoje).apply {
+                duration = 700; interpolator = DecelerateInterpolator()
+                addUpdateListener { numero.text = (it.animatedValue as Int).toString() }
+                start()
+            }
+        }
         topoHeroi.addView(colunaNumero, LinearLayout.LayoutParams(0, -2, 1f))
         fun poseAtual() = when {
             panico -> "panico"
@@ -634,9 +876,53 @@ class MainActivity : Activity() {
         topoHeroi.addView(mascote, LinearLayout.LayoutParams(dp(112), dp(112)))
         mascote.post { mascote.animar() }
         heroi.addView(topoHeroi)
-        val cancela = CancelaView(this, if (porteiraAberta) 0f else 38f)
+        // balão de fala do porteiro: ensina os gestos e reage ao toque
+        val fala = texto("Arraste a cancela com o dedo. Toque em mim também.",
+            14f, Color.parseColor("#102A2C"), true).apply {
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor("#F7F4EE")); cornerRadius = dp(12).toFloat()
+            }
+            setPadding(dp(13), dp(9), dp(13), dp(9))
+            layoutParams = LinearLayout.LayoutParams(-2, -2)
+                .apply { gravity = Gravity.END; bottomMargin = dp(2) }
+        }
+        heroi.addView(fala)
+        var indiceFala = 0
+        mascote.aoTocar = {
+            feedback("tick")
+            val frases = when {
+                panico -> listOf("Ninguém passa sem estar na agenda.",
+                    "Pânico ligado. Eu seguro a porta.", "Contato e VIP, só.")
+                porteiraAberta -> listOf("Porteira aberta, pode entrar!",
+                    "A cancela desce sozinha quando acabar o tempo.",
+                    "Arrasta a cancela pra baixo pra fechar antes.")
+                emFoco -> listOf("Shhh. Modo foco, só contatos.",
+                    "Volto em 1 hora. Quer dizer, eles voltam.",
+                    "Spam agora não, obrigado.")
+                hist.isEmpty() -> listOf("Portaria tranquila por aqui.",
+                    "Nenhum spam tentou ainda. Tô de olho.",
+                    "Arrasta a cancela pra cima e vê o que acontece.")
+                else -> listOf("Já barrei $hoje hoje. Segue o plantão.",
+                    "Quem foi barrado tá no histórico, com o motivo.",
+                    "Desliza o dedo pro lado pra trocar de aba.")
+            }
+            fala.text = frases[indiceFala % frases.size]; indiceFala++
+            fala.alpha = 0f; fala.scaleX = 0.9f; fala.scaleY = 0.9f
+            fala.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(340)
+                .setInterpolator(OvershootInterpolator(2.2f)).start()
+        }
+        var acaoPorteira: ((Boolean) -> Unit)? = null
+        val cancela = CancelaView(this, if (porteiraAberta) 38f else 0f)
+        cancela.aberta = porteiraAberta
+        cancela.aoSoltar = { aberta -> acaoPorteira?.invoke(aberta) }
         heroi.addView(cancela)
-        cancela.post { cancela.animarPara(if (porteiraAberta) 38f else 0f) }
+        cancela.post {
+            // aceno de entrada: sobe um pouquinho e assenta no estado real
+            cancela.animarPara(if (porteiraAberta) 38f else 9f)
+            cancela.postDelayed({
+                cancela.animarPara(if (porteiraAberta) 38f else 0f)
+            }, 620)
+        }
         fun descricaoAtual() = when {
             panico -> "Pânico ligado: só contatos e VIP passam."
             porteiraAberta -> "Todo mundo passa por enquanto. A cancela desce sozinha ao acabar o tempo."
@@ -686,11 +972,21 @@ class MainActivity : Activity() {
             valores[6 - i] = hist.count { it.first in inicio until inicio + 24 * 60 * 60 * 1000L }
             rotulos.add(letras[dia.get(Calendar.DAY_OF_WEEK) - 1])
         }
-        heroi.addView(texto("ÚLTIMOS 7 DIAS", 11f, Color.parseColor("#D9ECE3"), true)
-            .apply { letterSpacing = 0.18f })
+        heroi.addView(texto("ÚLTIMOS 7 DIAS · TOQUE NUMA BARRA", 11f,
+            Color.parseColor("#D9ECE3"), true).apply { letterSpacing = 0.18f })
         val semana = SemanaView(this, valores, rotulos)
         heroi.addView(semana)
         semana.post { semana.animar() }
+        val legendaSemana = texto("Hoje: $hoje barrada${if (hoje == 1) "" else "s"}.",
+            13f, Color.parseColor("#CDE8DD"))
+        heroi.addView(legendaSemana)
+        semana.aoTocarBarra = { indice, valor, rotulo ->
+            feedback("tick")
+            val quando = if (indice == 6) "Hoje" else "Dia $rotulo"
+            legendaSemana.text = "$quando: $valor barrada${if (valor == 1) "" else "s"}."
+            legendaSemana.alpha = 0.3f
+            legendaSemana.animate().alpha(1f).setDuration(260).start()
+        }
         conteudo.addView(heroi)
 
         if (hoje > 0) {
@@ -760,6 +1056,20 @@ class MainActivity : Activity() {
             val refs = TileRefs(t, topoTile, subtituloView, titulo)
             if (ativo) { refs.selo = seloLigado(); topoTile.addView(refs.selo) }
             t.addView(topoTile)
+            // ícone flutuando de leve, cada tile no seu ritmo
+            topoTile.getChildAt(0)?.post {
+                val iconeTile = topoTile.getChildAt(0)
+                ValueAnimator.ofFloat(0f, -dp(3).toFloat()).apply {
+                    duration = 1500 + (titulo.length % 5) * 180L
+                    repeatCount = ValueAnimator.INFINITE
+                    repeatMode = ValueAnimator.REVERSE
+                    interpolator = DecelerateInterpolator()
+                    addUpdateListener {
+                        iconeTile.translationY = it.animatedValue as Float
+                    }
+                    start()
+                }
+            }
             t.addView(texto(titulo, 17f, tinta, true).apply { setPadding(0, dp(11), 0, dp(3)) })
             t.addView(subtituloView)
             return refs
@@ -772,6 +1082,19 @@ class MainActivity : Activity() {
             refs.raiz.contentDescription = "${refs.titulo}. $subtitulo"
             if (ativo && refs.selo == null) {
                 refs.selo = seloLigado(); refs.topo.addView(refs.selo)
+                refs.selo?.apply {
+                    scaleX = 0.4f; scaleY = 0.4f; alpha = 0f
+                    animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(380)
+                        .setInterpolator(OvershootInterpolator(3f)).start()
+                }
+                refs.topo.getChildAt(0)?.apply {
+                    animate().rotation(-9f).setDuration(110).withEndAction {
+                        animate().rotation(7f).setDuration(110).withEndAction {
+                            animate().rotation(0f).setDuration(160)
+                                .setInterpolator(OvershootInterpolator(2.4f)).start()
+                        }.start()
+                    }.start()
+                }
             } else if (!ativo && refs.selo != null) {
                 refs.topo.removeView(refs.selo); refs.selo = null
             }
@@ -788,17 +1111,35 @@ class MainActivity : Activity() {
         /** Atualiza só o que o estado muda, nas vistas que já estão na tela.
          *  A cancela anima a partir do ângulo atual; mascote, gráfico, número
          *  e entrada escalonada seguem sem reiniciar. */
-        fun atualizarEstado() {
+        fun atualizarEstado(animarCancela: Boolean = true) {
             agora = System.currentTimeMillis()
-            seloView.text = "●  ${seloAtual()}"
+            val seloNovo = "●  ${seloAtual()}"
+            if (seloView.text != seloNovo) {
+                seloView.text = seloNovo
+                seloView.animate().scaleX(1.22f).scaleY(1.22f).setDuration(140)
+                    .withEndAction {
+                        seloView.animate().scaleX(1f).scaleY(1f).setDuration(380)
+                            .setInterpolator(OvershootInterpolator(3f)).start()
+                    }.start()
+            }
             seloView.background = GradientDrawable().apply {
                 setColor(if (panico) Color.parseColor("#FFB4A6") else ambar)
                 cornerRadius = dp(7).toFloat()
             }
             mascote.pose = poseAtual()
-            descricaoHeroi.text = descricaoAtual()
+            val descricaoNova = descricaoAtual()
+            if (descricaoHeroi.text != descricaoNova) {
+                descricaoHeroi.animate().alpha(0f).translationY(dp(6).toFloat())
+                    .setDuration(150).withEndAction {
+                        descricaoHeroi.text = descricaoNova
+                        descricaoHeroi.animate().alpha(1f).translationY(0f)
+                            .setDuration(320)
+                            .setInterpolator(OvershootInterpolator(1.4f)).start()
+                    }.start()
+            }
             regrasValor.text = "${contarRegras()} de 5"
-            cancela.animarPara(if (porteiraAberta) 38f else 0f)
+            cancela.aberta = porteiraAberta
+            if (animarCancela) cancela.animarPara(if (porteiraAberta) 38f else 0f)
             pintarTile(tilePorteira,
                 if (porteiraAberta) restante(p.getLong("liberado_ate", 0L)) + " · toque p/ fechar"
                 else "10 min, todo mundo passa", porteiraAberta)
@@ -811,21 +1152,28 @@ class MainActivity : Activity() {
                 if (panico) "ligado · toque p/ desligar" else "barra todo não-contato", panico)
             WidgetPorteiro.atualizarTodos(this)
         }
+        /** Um caminho só pra abrir/fechar: tile, toque e arrasto da cancela. */
+        fun definirPorteira(abrir: Boolean) {
+            agora = System.currentTimeMillis()
+            if (abrir == porteiraAberta) { atualizarEstado(); return }
+            if (abrir) {
+                p.edit().putLong("liberado_ate", agora + 10 * 60 * 1000L).apply()
+                porteiraAberta = true
+                feedback("cancela"); aviso("Porteira aberta por 10 minutos")
+                mascote.reagir()
+            } else {
+                p.edit().putLong("liberado_ate", 0L).apply(); porteiraAberta = false
+                feedback("cancela"); aviso("Porteira fechada")
+            }
+            atualizarEstado()
+        }
+        acaoPorteira = { aberta -> definirPorteira(aberta) }
         val linha1 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         tilePorteira = tile("porteira", "Abrir porteira",
             if (porteiraAberta) restante(p.getLong("liberado_ate", 0L)) + " · toque p/ fechar"
             else "10 min, todo mundo passa", porteiraAberta,
             Color.parseColor("#FBEBC2"), Color.parseColor("#7A5600")) {
-            agora = System.currentTimeMillis()
-            if (porteiraAberta) {
-                p.edit().putLong("liberado_ate", 0L).apply(); porteiraAberta = false
-                feedback("cancela"); aviso("Porteira fechada")
-            } else {
-                p.edit().putLong("liberado_ate", agora + 10 * 60 * 1000L).apply()
-                porteiraAberta = true
-                feedback("cancela"); aviso("Porteira aberta por 10 minutos")
-            }
-            atualizarEstado()
+            definirPorteira(!porteiraAberta)
         }
         linha1.addView(tilePorteira.raiz.apply {
             layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
@@ -874,6 +1222,42 @@ class MainActivity : Activity() {
             layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
                 .apply { leftMargin = dp(6); bottomMargin = dp(12) } })
         conteudo.addView(linha2)
+        // toque longo: porteira por 30 min, foco por 2 horas
+        tilePorteira.raiz.setOnLongClickListener {
+            agora = System.currentTimeMillis()
+            p.edit().putLong("liberado_ate", agora + 30 * 60 * 1000L).apply()
+            porteiraAberta = true; feedback("cancela")
+            aviso("Porteira aberta por 30 minutos"); mascote.reagir()
+            atualizarEstado(); true
+        }
+        tileFoco.raiz.setOnLongClickListener {
+            agora = System.currentTimeMillis()
+            p.edit().putLong("foco_ate", agora + 2 * 60 * 60 * 1000L).apply()
+            emFoco = true; feedback("carimbo")
+            aviso("Modo foco por 2 horas"); atualizarEstado(); true
+        }
+
+        // plantão vivo: a cada 20s o tempo restante anda e o que expirou
+        // desce sozinho, tudo atualizado no lugar, sem recarregar a tela
+        val tarefa = object : Runnable {
+            override fun run() {
+                if (abaAtual != 0) return
+                agora = System.currentTimeMillis()
+                var mudou = false
+                if (porteiraAberta && agora >= p.getLong("liberado_ate", 0L)) {
+                    porteiraAberta = false; mudou = true
+                    feedback("cancela"); aviso("Porteira fechou sozinha")
+                }
+                if (emFoco && agora >= p.getLong("foco_ate", 0L)) {
+                    emFoco = false; mudou = true
+                    aviso("Modo foco terminou")
+                }
+                atualizarEstado(animarCancela = mudou)
+                relogio.postDelayed(this, 20000)
+            }
+        }
+        tarefaContagem = tarefa
+        relogio.postDelayed(tarefa, 20000)
 
         atualizar()
     }
@@ -908,6 +1292,10 @@ class MainActivity : Activity() {
             val dormindo = MascoteView(this, "dormindo")
             c.addView(dormindo, LinearLayout.LayoutParams(dp(130), dp(130)))
             dormindo.post { dormindo.animar() }
+            dormindo.aoTocar = {
+                feedback("tick")
+                aviso("Ele dorme, mas a guarita não. Spam cai do mesmo jeito.")
+            }
             c.addView(texto("Nenhum spam tentou ainda.", 18f, tinta, true))
             c.addView(texto("Quando alguém for barrado, aparece aqui com hora e motivo. A guarita segue de olho.",
                 16f, secundario).apply { setPadding(0, dp(6), 0, 0) })
@@ -925,8 +1313,18 @@ class MainActivity : Activity() {
                         dp(16).toFloat(), dp(16).toFloat())
                 }
             }
-            resumo.addView(texto("$hoje hoje · ${hist.size} no total", 24f, Color.WHITE, true)
-                .apply { typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD) })
+            val tituloResumo = texto("0 hoje · ${hist.size} no total", 24f, Color.WHITE, true)
+                .apply { typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD) }
+            resumo.addView(tituloResumo)
+            tituloResumo.post {
+                ValueAnimator.ofInt(0, hoje).apply {
+                    duration = 800; interpolator = DecelerateInterpolator()
+                    addUpdateListener {
+                        tituloResumo.text = "${it.animatedValue} hoje · ${hist.size} no total"
+                    }
+                    start()
+                }
+            }
             resumo.addView(texto(
                 if (motivoTopo != null)
                     "Motivo mais comum: ${motivoTopo.key} (${motivoTopo.value}x). Toque numa chamada para permitir ou barrar sempre."
@@ -956,13 +1354,24 @@ class MainActivity : Activity() {
                     if (quando > 0) formato.format(java.util.Date(quando)) else "horário desconhecido",
                     14f, secundario).apply { setPadding(0, dp(3), 0, 0) })
                 linha.addView(textos, LinearLayout.LayoutParams(0, -2, 1f))
-                linha.addView(texto(rotulo, 12f, cores.second, true).apply {
+                val etiqueta = texto(rotulo, 12f, cores.second, true).apply {
                     background = GradientDrawable().apply {
                         setColor(cores.first); cornerRadius = dp(8).toFloat()
                     }
                     setPadding(dp(10), dp(6), dp(10), dp(6))
-                })
+                }
+                linha.addView(etiqueta)
+                etiqueta.scaleX = 0.5f; etiqueta.scaleY = 0.5f; etiqueta.alpha = 0f
+                etiqueta.animate().scaleX(1f).scaleY(1f).alpha(1f)
+                    .setStartDelay((minOf(indice, 12) * 48 + 160).toLong())
+                    .setDuration(380)
+                    .setInterpolator(OvershootInterpolator(2.8f)).start()
                 talao.addView(linha)
+                linha.alpha = 0f; linha.translationX = dp(26).toFloat()
+                linha.animate().alpha(1f).translationX(0f)
+                    .setStartDelay((minOf(indice, 12) * 48).toLong())
+                    .setDuration(460)
+                    .setInterpolator(OvershootInterpolator(1.2f)).start()
             }
             conteudo.addView(talao)
         }
@@ -983,11 +1392,20 @@ class MainActivity : Activity() {
             setPadding(dp(16), dp(14), dp(16), dp(14))
             layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) }
         }
+        busca.setOnFocusChangeListener { _, temFoco ->
+            busca.background = GradientDrawable().apply {
+                setColor(superficie); cornerRadius = dp(15).toFloat()
+                setStroke(if (temFoco) dp(2) else dp(1), if (temFoco) verde else borda)
+            }
+            busca.animate().scaleX(if (temFoco) 1.015f else 1f)
+                .scaleY(if (temFoco) 1.015f else 1f).setDuration(240)
+                .setInterpolator(OvershootInterpolator(1.6f)).start()
+        }
         conteudo.addView(busca)
         val area = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         conteudo.addView(area)
 
-        fun desenharSecoes() {
+        fun desenharSecoes(animar: Boolean = false) {
             area.removeAllViews()
             val termo = buscaListas.trim()
             fun secao(titulo: String, explicacao: String, chave: String, padrao: Set<String>,
@@ -1003,6 +1421,17 @@ class MainActivity : Activity() {
                 topoSecao.addView(IconeView(this, icone, fundoIcone, corIcone, 44).apply {
                     layoutParams = LinearLayout.LayoutParams(dp(44), dp(44))
                         .apply { rightMargin = dp(12) }
+                    isClickable = true
+                    contentDescription = "Seção $titulo"
+                    setOnClickListener {
+                        feedback("tick")
+                        animate().rotation(-12f).scaleX(1.2f).scaleY(1.2f)
+                            .setDuration(140).withEndAction {
+                                animate().rotation(0f).scaleX(1f).scaleY(1f)
+                                    .setDuration(380)
+                                    .setInterpolator(OvershootInterpolator(2.8f)).start()
+                            }.start()
+                    }
                 })
                 topoSecao.addView(texto(titulo, 21f, tinta, true),
                     LinearLayout.LayoutParams(0, -2, 1f))
@@ -1039,7 +1468,11 @@ class MainActivity : Activity() {
                         setOnClickListener {
                             val novo = (p.getStringSet(chave, padrao) ?: padrao).toMutableSet()
                             novo.remove(item); p.edit().putStringSet(chave, novo).apply()
-                            feedback("tick"); aviso("Removido de $titulo"); desenharSecoes()
+                            feedback("tick"); aviso("Removido de $titulo")
+                            linha.animate().alpha(0f).translationX(dp(60).toFloat())
+                                .setDuration(240)
+                                .setInterpolator(DecelerateInterpolator())
+                                .withEndAction { desenharSecoes() }.start()
                         }
                     })
                     c.addView(linha)
@@ -1063,7 +1496,8 @@ class MainActivity : Activity() {
                     if (v.isNotEmpty()) {
                         val novo = (p.getStringSet(chave, padrao) ?: padrao).toMutableSet()
                         novo.add(v); p.edit().putStringSet(chave, novo).apply()
-                        feedback("carimbo"); aviso("Adicionado à lista"); desenharSecoes()
+                        feedback("carimbo"); aviso("Adicionado à lista")
+                        desenharSecoes(animar = true)
                     }
                 })
                 area.addView(c)
@@ -1075,6 +1509,15 @@ class MainActivity : Activity() {
             secao("Prefixos", "Todo número começando assim cai. 0800 e 0300 já vêm de fábrica.",
                 "prefixos", setOf("0800", "0300"),
                 "prefixos", Color.parseColor("#FBEBC2"), Color.parseColor("#7A5600"))
+            if (animar) {
+                for (i in 0 until area.childCount) {
+                    val secaoView = area.getChildAt(i)
+                    secaoView.alpha = 0f; secaoView.translationY = dp(22).toFloat()
+                    secaoView.animate().alpha(1f).translationY(0f)
+                        .setStartDelay((i * 70).toLong()).setDuration(460)
+                        .setInterpolator(OvershootInterpolator(1.25f)).start()
+                }
+            }
             if (area.childCount == 0) {
                 val c = cartao()
                 c.addView(texto("Nada encontrado para \"$termo\".", 17f, tinta, true))
@@ -1129,6 +1572,44 @@ class MainActivity : Activity() {
             Triple("leve", "Leve", "Só ocultos e sua lista. Quase nada escapa por engano."),
             Triple("equilibrado", "Equilibrado", "Ocultos, prefixos de spam e insistentes. Contatos passam."),
             Triple("trancado", "Trancado", "Só contatos e VIP ligam. O resto cai direto."))
+        // referências pra trocar de nível no lugar, sem reconstruir a tela
+        val caixasNivel = mutableListOf<Triple<String, LinearLayout, TextView>>()
+        val interruptores = mutableMapOf<String, Switch>()
+        var atualizandoInterruptores = false
+        lateinit var descricaoNivel: TextView
+        fun fundoNivel(selecionado: Boolean) = GradientDrawable().apply {
+            setColor(if (selecionado) ativoBg else superficie)
+            cornerRadii = floatArrayOf(dp(22).toFloat(), dp(22).toFloat(),
+                dp(14).toFloat(), dp(14).toFloat(), dp(14).toFloat(), dp(14).toFloat(),
+                dp(14).toFloat(), dp(14).toFloat())
+            setStroke(if (selecionado) dp(2) else dp(1),
+                if (selecionado) verde else borda)
+        }
+        fun pintarNiveis(atual: String) {
+            caixasNivel.forEach { (chave, caixa, rotulo) ->
+                val selecionado = chave == atual
+                caixa.background = fundoNivel(selecionado)
+                caixa.contentDescription = "Nível " +
+                    niveis.first { it.first == chave }.second +
+                    if (selecionado) ", selecionado" else ""
+                rotulo.text = when {
+                    selecionado -> "selecionado"
+                    chave == "equilibrado" -> "recomendado"
+                    else -> "toque p/ usar"
+                }
+                rotulo.setTextColor(
+                    if (selecionado || chave == "equilibrado") verdeEscuro else secundario)
+            }
+        }
+        fun sincronizarInterruptores() {
+            atualizandoInterruptores = true
+            val padroes = mapOf("ocultos" to true, "repetidas" to true)
+            interruptores.forEach { (chave, interruptor) ->
+                if (chave != "tema_escuro")
+                    interruptor.isChecked = p.getBoolean(chave, padroes[chave] ?: false)
+            }
+            atualizandoInterruptores = false
+        }
         val linhaNiveis = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         niveis.forEachIndexed { idx, (chave, nome, _) ->
             val selecionado = chave == nivelAtual
@@ -1136,20 +1617,23 @@ class MainActivity : Activity() {
                 orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
                 setPadding(dp(8), dp(14), dp(8), dp(14))
                 minimumHeight = dp(118)
-                background = GradientDrawable().apply {
-                    setColor(if (selecionado) ativoBg else superficie)
-                    cornerRadii = floatArrayOf(dp(22).toFloat(), dp(22).toFloat(),
-                        dp(14).toFloat(), dp(14).toFloat(), dp(14).toFloat(), dp(14).toFloat(),
-                        dp(14).toFloat(), dp(14).toFloat())
-                    setStroke(if (selecionado) dp(2) else dp(1),
-                        if (selecionado) verde else borda)
-                }
+                background = fundoNivel(selecionado)
                 isClickable = true; isFocusable = true
                 contentDescription = "Nível $nome" + if (selecionado) ", selecionado" else ""
                 pressionavel(this)
                 setOnClickListener {
+                    // troca no lugar: caixas, descrição e interruptores abaixo
+                    // se ajustam sem apagar a tela nem reiniciar animação
                     aplicarNivel(chave); feedback("carimbo")
-                    aviso("Nível $nome aplicado"); mostrarAba(3)
+                    aviso("Nível $nome aplicado")
+                    pintarNiveis(chave)
+                    descricaoNivel.text = niveis.first { it.first == chave }.third
+                    sincronizarInterruptores()
+                    animate().scaleX(1.06f).scaleY(1.06f).setDuration(130)
+                        .withEndAction {
+                            animate().scaleX(1f).scaleY(1f).setDuration(360)
+                                .setInterpolator(OvershootInterpolator(2.8f)).start()
+                        }.start()
                 }
             }
             val (iconeNivel, fundoNivel, corNivel) = when (chave) {
@@ -1163,13 +1647,15 @@ class MainActivity : Activity() {
             caixa.addView(IconeView(this, iconeNivel, fundoNivel, corNivel, 44))
             caixa.addView(texto(nome, 16f, tinta, true)
                 .apply { setPadding(0, dp(9), 0, dp(2)) })
-            caixa.addView(texto(
+            val rotuloNivel = texto(
                 when {
                     selecionado -> "selecionado"
                     chave == "equilibrado" -> "recomendado"
                     else -> "toque p/ usar"
                 }, 12f, if (selecionado || chave == "equilibrado") verdeEscuro else secundario,
-                selecionado || chave == "equilibrado"))
+                selecionado || chave == "equilibrado")
+            caixa.addView(rotuloNivel)
+            caixasNivel.add(Triple(chave, caixa, rotuloNivel))
             linhaNiveis.addView(caixa, LinearLayout.LayoutParams(0, -2, 1f).apply {
                 if (idx > 0) leftMargin = dp(6)
                 if (idx < 2) rightMargin = dp(6)
@@ -1177,8 +1663,9 @@ class MainActivity : Activity() {
             })
         }
         conteudo.addView(linhaNiveis)
-        conteudo.addView(texto(niveis.first { it.first == nivelAtual }.third,
-            15f, secundario).apply { setPadding(0, 0, 0, dp(18)) })
+        descricaoNivel = texto(niveis.first { it.first == nivelAtual }.third,
+            15f, secundario).apply { setPadding(0, 0, 0, dp(18)) }
+        conteudo.addView(descricaoNivel)
 
         fun regra(titulo: String, explicacao: String, chave: String, padrao: Boolean,
                   tipoIcone: String, fundoIcone: Int, corIcone: Int) {
@@ -1194,7 +1681,7 @@ class MainActivity : Activity() {
             textos.addView(texto(titulo, 18f, tinta, true))
             textos.addView(texto(explicacao, 15f, secundario).apply { setPadding(0, dp(4), dp(12), 0) })
             linha.addView(textos, LinearLayout.LayoutParams(0, -2, 1f))
-            linha.addView(Switch(this).apply {
+            val interruptor = Switch(this).apply {
                 isChecked = p.getBoolean(chave, padrao)
                 contentDescription = titulo
                 minHeight = dp(48)
@@ -1205,12 +1692,29 @@ class MainActivity : Activity() {
                         else Color.parseColor("#9AA8A3")))
                 thumbTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
                 setOnCheckedChangeListener { _, v ->
+                    if (atualizandoInterruptores) return@setOnCheckedChangeListener
                     // ao desligar sons/vibracao, o feedback toca antes de gravar;
                     // ao ligar, grava antes pra ja responder no gesto
                     if (v) { p.edit().putBoolean(chave, true).apply(); feedback("tick") }
                     else { feedback("tick"); p.edit().putBoolean(chave, false).apply() }
+                    // o ícone da regra pula junto com o interruptor
+                    linha.getChildAt(0)?.apply {
+                        animate().scaleX(1.18f).scaleY(1.18f)
+                            .rotation(if (v) -7f else 7f).setDuration(130)
+                            .withEndAction {
+                                animate().scaleX(1f).scaleY(1f).rotation(0f)
+                                    .setDuration(340)
+                                    .setInterpolator(OvershootInterpolator(2.6f)).start()
+                            }.start()
+                    }
                 }
-            })
+            }
+            interruptores[chave] = interruptor
+            linha.addView(interruptor)
+            c.isClickable = true
+            c.contentDescription = "$titulo. Toque para ligar ou desligar."
+            pressionavel(c)
+            c.setOnClickListener { interruptor.isChecked = !interruptor.isChecked }
             c.addView(linha); conteudo.addView(c)
         }
         fun grupo(titulo: String) {
@@ -1331,6 +1835,24 @@ class MainActivity : Activity() {
             })
         }
         folha.addView(botao("Fechar", superficie, secundario) { tocarSom("tick"); dialogo.dismiss() })
+        var folhaY = 0f
+        folha.setOnTouchListener { vista, evento ->
+            when (evento.actionMasked) {
+                MotionEvent.ACTION_DOWN -> { folhaY = evento.rawY; false }
+                MotionEvent.ACTION_MOVE -> {
+                    val dy = (evento.rawY - folhaY).coerceAtLeast(0f)
+                    if (dy > dp(8)) { vista.translationY = dy; true } else false
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    if (vista.translationY > dp(110)) {
+                        feedback("tick"); dialogo.dismiss()
+                    } else vista.animate().translationY(0f).setDuration(320)
+                        .setInterpolator(OvershootInterpolator(1.8f)).start()
+                    true
+                }
+                else -> false
+            }
+        }
         dialogo.setContentView(folha)
         dialogo.window?.apply {
             setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
@@ -1450,6 +1972,10 @@ class MainActivity : Activity() {
         val mascote = MascoteView(this, "plantao")
         topo.addView(mascote, LinearLayout.LayoutParams(dp(118), dp(118)))
         mascote.post { mascote.animar() }
+        mascote.aoTocar = {
+            feedback("tick")
+            aviso("Prazer, eu sou o porteiro. Spam aqui não passa.")
+        }
         conteudo.addView(topo)
         conteudo.addView(View(this).apply {
             layoutParams = LinearLayout.LayoutParams(-1, dp(18))
@@ -1460,14 +1986,22 @@ class MainActivity : Activity() {
             val cabeca = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             }
-            cabeca.addView(texto(numeroPasso, 15f, Color.parseColor("#102A2C"), true).apply {
+            val seloPasso = texto(numeroPasso, 15f, Color.parseColor("#102A2C"), true).apply {
                 gravity = Gravity.CENTER
                 background = GradientDrawable().apply {
                     setColor(ambar); cornerRadius = dp(9).toFloat()
                 }
                 layoutParams = LinearLayout.LayoutParams(dp(34), dp(34))
                     .apply { rightMargin = dp(12) }
-            })
+            }
+            cabeca.addView(seloPasso)
+            seloPasso.postDelayed({
+                seloPasso.animate().scaleX(1.25f).scaleY(1.25f).setDuration(220)
+                    .withEndAction {
+                        seloPasso.animate().scaleX(1f).scaleY(1f).setDuration(420)
+                            .setInterpolator(OvershootInterpolator(2.8f)).start()
+                    }.start()
+            }, numeroPasso.toLongOrNull()?.times(450L) ?: 0L)
             cabeca.addView(texto(titulo, 19f, tinta, true))
             c.addView(cabeca)
             c.addView(texto(explicacao, 15f, secundario).apply { setPadding(0, dp(10), 0, dp(12)) })
@@ -1544,7 +2078,7 @@ class MainActivity : Activity() {
     private fun aviso(t: String) = Toast.makeText(this, t, Toast.LENGTH_SHORT).show()
 
     private fun atualizar() {
-        val versaoAtual = 20 // versao 2.0
+        val versaoAtual = 21 // versao 2.1
         val aviso = texto("Procurando atualização...", 14f, secundario)
         conteudo.addView(aviso)
         thread {
@@ -1552,7 +2086,7 @@ class MainActivity : Activity() {
                 val conexao = URL(
                     "https://api.github.com/repos/Infinity669/bloqueia-chamadas/releases/latest")
                     .openConnection().apply {
-                        setRequestProperty("User-Agent", "PorteiroDeChamadas/2.0")
+                        setRequestProperty("User-Agent", "PorteiroDeChamadas/2.1")
                         connectTimeout = 8000; readTimeout = 8000
                     }
                 val json = conexao.getInputStream().bufferedReader().readText()
@@ -1571,7 +2105,7 @@ class MainActivity : Activity() {
                                 try {
                                     val arquivo = java.io.File(cacheDir, "atualizacao.apk")
                                     val dl = URL(link).openConnection().apply {
-                                        setRequestProperty("User-Agent", "PorteiroDeChamadas/2.0")
+                                        setRequestProperty("User-Agent", "PorteiroDeChamadas/2.1")
                                     }
                                     dl.getInputStream().use { entrada ->
                                         arquivo.outputStream().use { entrada.copyTo(it) }
@@ -1605,7 +2139,7 @@ class MainActivity : Activity() {
                                 }
                             }
                         }
-                    } else aviso.text = "Você está na versão mais nova, 2.0."
+                    } else aviso.text = "Você está na versão mais nova, 2.1."
                 }
             } catch (e: Exception) {
                 runOnUiThread { aviso.text = "Sem conexão para procurar atualização." }
