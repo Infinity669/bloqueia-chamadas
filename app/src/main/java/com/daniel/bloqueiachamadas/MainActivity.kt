@@ -155,7 +155,7 @@ class MainActivity : Activity() {
                     .readText()
                 val tag = Regex("\"tag_name\"\\s*:\\s*\"v?(\\d+)\"")
                     .find(json)?.groupValues?.get(1)?.toIntOrNull() ?: versaoAtual
-                val link = Regex("\"browser_download_url\"\\s*:\\s*\"([^\"]+\.apk)\"")
+                val link = Regex("browser_download_url[^h]*(https[^\"]+apk)")
                     .find(json)?.groupValues?.get(1)
                 runOnUiThread {
                     if (tag > versaoAtual && link != null) {
