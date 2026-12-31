@@ -22,7 +22,23 @@ class BloqueioService : CallScreeningService() {
             limpo == ultimoNumero && agora - ultimoQuando < 5 * 60 * 1000L
         if (limpo.isNotEmpty()) prefs.edit()
             .putString("ultimo_numero", limpo).putLong("ultimo_quando", agora).apply()
-        val bloqueado = !segundaVez && ((bloquearOcultos && limpo.isEmpty()) ||
+        val prefixos = prefs.getStringSet("prefixos", setOf("0800", "0300")) ?: emptySet()
+        val sem55 = limpo.removePrefix("55")
+        val prefixoBarrado = prefixos.any { sem55.startsWith(it) }
+        val focoAte = prefs.getLong("foco_ate", 0L)
+        val emFoco = agora < focoAte
+        val vip = (prefs.getStringSet("vip", emptySet()) ?: emptySet())
+            .any { limpo.endsWith(it.filter { c -> c.isDigit() }) }
+        val hora = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+        val noite = prefs.getBoolean("silencio_noite", false) && (hora >= 22 || hora < 7)
+        val panico = prefs.getBoolean("panico", false)
+        val tentativas = prefs.getInt("tentativas_$limpo", 0) + 1
+        if (limpo.isNotEmpty() && !ehContato)
+            prefs.edit().putInt("tentativas_$limpo", tentativas).apply()
+        val insistente = tentativas >= 9
+        val bloqueado = !vip && !segundaVez && ((bloquearOcultos && limpo.isEmpty()) ||
+            prefixoBarrado || (emFoco && !ehContato) || (noite && !ehContato) ||
+            (panico && !ehContato) || insistente ||
             (soContatos && !ehContato) ||
             (!ehContato && lista.any { limpo.endsWith(it.filter { c -> c.isDigit() }) }))
         val resposta = CallResponse.Builder()
