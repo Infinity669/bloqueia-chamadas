@@ -1,6 +1,6 @@
 # Bloqueia Chamadas
 
-App Android nosso, inspirado no Stop Spam, sem anuncios e sem
+App Android sem anuncios e sem
 recompensa por assistir anuncio: protecao sempre ligada.
 
 ## O que faz
