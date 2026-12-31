@@ -20,3 +20,9 @@ alinhado a esquerda, faixas amarelas como as de obra.
 - Estatistica honesta: hoje, semana, mes, horario do spam
 - Tudo no aparelho, nenhum numero sai do celular
 - Leve, abre rapido, nao fica comendo bateria
+
+## Funcoes do Stop Spam incorporadas
+- So contatos, ocultos, repetidas 2x em 5 min: feitas.
+- Modo discador avancado: exige virar app de telefone padrao;
+  implementar depois, com tela de chamada propria.
+- Sem expiracao, sem anuncio, sem Seja Pro.

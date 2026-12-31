@@ -26,6 +26,11 @@ class MainActivity : AppCompatActivity() {
             isChecked = prefs.getBoolean("so_contatos", false)
             setOnCheckedChangeListener { _, v -> prefs.edit().putBoolean("so_contatos", v).apply() }
         }
+        val repetidas = Switch(this).apply {
+            text = "Permitir chamadas repetidas (2x em 5 min)"
+            isChecked = prefs.getBoolean("repetidas", true)
+            setOnCheckedChangeListener { _, v -> prefs.edit().putBoolean("repetidas", v).apply() }
+        }
         val campo = EditText(this).apply { hint = "Número para bloquear" }
         val adicionar = Button(this).apply {
             text = "Adicionar à lista de bloqueio"
@@ -58,7 +63,7 @@ class MainActivity : AppCompatActivity() {
             text = if (itens.isEmpty()) "Nenhuma chamada bloqueada ainda"
                    else "Bloqueadas: ${itens.size}"
         }
-        layout.addView(titulo); layout.addView(status); layout.addView(ocultos); layout.addView(soContatos)
+        layout.addView(titulo); layout.addView(status); layout.addView(ocultos); layout.addView(soContatos); layout.addView(repetidas)
         layout.addView(campo); layout.addView(adicionar); layout.addView(ativar)
         layout.addView(historico)
         setContentView(layout)

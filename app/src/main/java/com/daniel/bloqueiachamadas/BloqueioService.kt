@@ -14,9 +14,17 @@ class BloqueioService : CallScreeningService() {
         val limpo = numero.filter { it.isDigit() }
         val soContatos = prefs.getBoolean("so_contatos", false)
         val ehContato = limpo.isNotEmpty() && estaNosContatos(numero)
-        val bloqueado = (bloquearOcultos && limpo.isEmpty()) ||
+        val repetidas = prefs.getBoolean("repetidas", true)
+        val agora = System.currentTimeMillis()
+        val ultimoNumero = prefs.getString("ultimo_numero", "")
+        val ultimoQuando = prefs.getLong("ultimo_quando", 0L)
+        val segundaVez = repetidas && limpo.isNotEmpty() &&
+            limpo == ultimoNumero && agora - ultimoQuando < 5 * 60 * 1000L
+        if (limpo.isNotEmpty()) prefs.edit()
+            .putString("ultimo_numero", limpo).putLong("ultimo_quando", agora).apply()
+        val bloqueado = !segundaVez && ((bloquearOcultos && limpo.isEmpty()) ||
             (soContatos && !ehContato) ||
-            (!ehContato && lista.any { limpo.endsWith(it.filter { c -> c.isDigit() }) })
+            (!ehContato && lista.any { limpo.endsWith(it.filter { c -> c.isDigit() }) }))
         val resposta = CallResponse.Builder()
             .setDisallowCall(bloqueado)
             .setRejectCall(bloqueado)
