@@ -63,6 +63,7 @@ class BloqueioService : CallScreeningService() {
             historico.add("${System.currentTimeMillis()}|$numero|$motivo")
             prefs.edit().putStringSet("historico", historico).apply()
             notificar(numero, motivo)
+            WidgetPorteiro.atualizarTodos(this)
         }
     }
 

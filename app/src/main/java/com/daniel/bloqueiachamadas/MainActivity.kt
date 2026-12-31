@@ -2,6 +2,7 @@ package com.daniel.bloqueiachamadas
 
 import android.animation.ValueAnimator
 import android.app.Activity
+import android.app.Dialog
 import android.app.role.RoleManager
 import android.content.Context
 import android.content.Intent
@@ -18,11 +19,15 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.VibrationEffect
 import android.os.Vibrator
+import android.text.Editable
+import android.text.TextWatcher
 import android.view.Gravity
 import android.view.View
 import android.view.animation.DecelerateInterpolator
 import android.view.animation.OvershootInterpolator
 import android.widget.*
+import org.json.JSONArray
+import org.json.JSONObject
 import java.net.URL
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -248,14 +253,19 @@ class SemanaView(ctx: Context, private val valores: IntArray,
 }
 
 class MainActivity : Activity() {
-    private val fundo = Color.parseColor("#F7F4EE")
-    private val tinta = Color.parseColor("#0E2A2E")
-    private val verde = Color.parseColor("#0E7C66")
-    private val verdeEscuro = Color.parseColor("#0A5F4F")
+    // paleta resolvida no onCreate conforme o modo escuro
+    private var escuro = false
+    private var fundo = Color.parseColor("#F7F4EE")
+    private var superficie = Color.WHITE
+    private var tinta = Color.parseColor("#0E2A2E")
+    private var verde = Color.parseColor("#0E7C66")
+    private var verdeEscuro = Color.parseColor("#0A5F4F")
+    private var ativoBg = Color.parseColor("#DDF0E9")
     private val ambar = Color.parseColor("#E8A317")
     private val vermelho = Color.parseColor("#C0392B")
-    private val secundario = Color.parseColor("#5C6B6A")
-    private val borda = Color.parseColor("#E6E0D4")
+    private var secundario = Color.parseColor("#5C6B6A")
+    private var borda = Color.parseColor("#E6E0D4")
+    private var buscaListas = ""
     private var abaAtual = 0
     private lateinit var conteudo: LinearLayout
     private lateinit var barraAbas: LinearLayout
@@ -264,7 +274,22 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        escuro = prefs().getBoolean("tema_escuro",
+            (resources.configuration.uiMode and
+                android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+                android.content.res.Configuration.UI_MODE_NIGHT_YES)
+        if (escuro) {
+            fundo = Color.parseColor("#10181A")
+            superficie = Color.parseColor("#182224")
+            tinta = Color.parseColor("#F0EDE4")
+            verde = Color.parseColor("#14957B")
+            verdeEscuro = Color.parseColor("#7FD8C0")
+            ativoBg = Color.parseColor("#16453A")
+            secundario = Color.parseColor("#A8B5B2")
+            borda = Color.parseColor("#2A383A")
+        }
         prepararSons()
+        WidgetPorteiro.atualizarTodos(this)
         val raiz = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; setBackgroundColor(fundo)
         }
@@ -275,13 +300,14 @@ class MainActivity : Activity() {
         rolagem.addView(conteudo)
         raiz.addView(rolagem, LinearLayout.LayoutParams(-1, 0, 1f))
         barraAbas = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL; setBackgroundColor(Color.WHITE)
+            orientation = LinearLayout.HORIZONTAL; setBackgroundColor(superficie)
             setPadding(dp(8), dp(8), dp(8), dp(14)); elevation = dp(8).toFloat()
         }
         raiz.addView(barraAbas)
         setContentView(raiz)
         desenharAbas()
-        mostrarAba(0)
+        if (!prefs().getBoolean("onboarding_visto", false)) mostrarOnboarding()
+        else mostrarAba(0)
     }
 
     override fun onDestroy() { sons?.release(); super.onDestroy() }
@@ -327,7 +353,7 @@ class MainActivity : Activity() {
     private fun cartao(): LinearLayout = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(18), dp(20), dp(18))
         background = GradientDrawable().apply {
-            setColor(Color.WHITE); cornerRadius = dp(22).toFloat(); setStroke(2, borda)
+            setColor(superficie); cornerRadius = dp(22).toFloat(); setStroke(2, borda)
         }
         layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) }
     }
@@ -417,12 +443,29 @@ class MainActivity : Activity() {
             emFoco -> "MODO FOCO" to Color.parseColor("#FBEBC2")
             else -> "DE PLANTÃO" to Color.parseColor("#FBEBC2")
         }
-        heroi.addView(texto(selo, 13f, corSelo, true).apply { letterSpacing = 0.2f })
+        val topoHeroi = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+        }
+        val colunaNumero = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        colunaNumero.addView(texto(selo, 13f, corSelo, true).apply { letterSpacing = 0.2f })
         val numero = texto("0", 76f, Color.WHITE, true).apply {
             fontFeatureSettings = "tnum"
         }
-        heroi.addView(numero)
-        heroi.addView(texto("barradas hoje", 16f, Color.parseColor("#DDF0E9")))
+        colunaNumero.addView(numero)
+        colunaNumero.addView(texto("barradas hoje", 16f, Color.parseColor("#DDF0E9")))
+        topoHeroi.addView(colunaNumero, LinearLayout.LayoutParams(0, -2, 1f))
+        val pose = when {
+            panico -> "panico"
+            porteiraAberta -> "aberta"
+            emFoco -> "foco"
+            else -> "plantao"
+        }
+        val mascote = MascoteView(this, pose)
+        topoHeroi.addView(mascote, LinearLayout.LayoutParams(dp(118), dp(118)))
+        mascote.post { mascote.animar() }
+        heroi.addView(topoHeroi)
         val cancela = CancelaView(this, if (porteiraAberta) 0f else 38f)
         heroi.addView(cancela)
         cancela.post { cancela.animarPara(if (porteiraAberta) 38f else 0f) }
@@ -471,7 +514,7 @@ class MainActivity : Activity() {
             val t = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(16), dp(16), dp(16))
                 background = GradientDrawable().apply {
-                    setColor(if (ativo) Color.parseColor("#DDF0E9") else Color.WHITE)
+                    setColor(if (ativo) ativoBg else superficie)
                     cornerRadius = dp(20).toFloat()
                     setStroke(if (ativo) 3 else 2, if (ativo) verde else borda)
                 }
@@ -575,7 +618,10 @@ class MainActivity : Activity() {
         cabecalho("Histórico", "Quem tentou ligar e foi barrado, com o motivo.")
         val hist = historico()
         if (hist.isEmpty()) {
-            val c = cartao()
+            val c = cartao().apply { gravity = Gravity.CENTER_HORIZONTAL }
+            val dormindo = MascoteView(this, "dormindo")
+            c.addView(dormindo, LinearLayout.LayoutParams(dp(130), dp(130)))
+            dormindo.post { dormindo.animar() }
             c.addView(texto("Nenhum spam tentou ainda.", 18f, tinta, true))
             c.addView(texto("Quando alguém for barrado, aparece aqui com hora e motivo. A guarita segue de olho.",
                 16f, secundario).apply { setPadding(0, dp(6), 0, 0) })
@@ -601,41 +647,97 @@ class MainActivity : Activity() {
                     setPadding(dp(10), dp(5), dp(10), dp(5))
                 })
                 c.addView(linha)
+                c.isClickable = true; c.isFocusable = true
+                c.setOnClickListener { tocarSom("tick"); folhaHistorico(quando, numero, motivo) }
                 conteudo.addView(c)
             }
+            conteudo.addView(texto("Toque numa chamada para permitir ou barrar sempre.",
+                14f, secundario).apply { setPadding(0, dp(2), 0, dp(10)) })
         }
     }
 
     private fun abaListas() {
         cabecalho("Listas", "Quem sempre cai, quem sempre passa e prefixos barrados.")
         val p = prefs()
-        fun secao(titulo: String, explicacao: String, chave: String, padrao: Set<String>) {
-            val c = cartao()
-            c.addView(texto(titulo, 20f, tinta, true))
-            c.addView(texto(explicacao, 15f, secundario).apply { setPadding(0, dp(4), 0, dp(10)) })
-            val itens = p.getStringSet(chave, padrao) ?: padrao
-            if (itens.isEmpty()) c.addView(texto("Nada aqui ainda.", 16f, secundario))
-            else itens.sorted().forEach { c.addView(texto(it, 18f, tinta).apply {
-                setPadding(0, dp(7), 0, dp(7)) }) }
-            val campo = EditText(this).apply {
-                hint = "Adicionar número ou prefixo"; textSize = 16f
-                inputType = android.text.InputType.TYPE_CLASS_PHONE
+        val busca = EditText(this).apply {
+            hint = "Buscar nas listas"; textSize = 16f
+            setTextColor(tinta); setHintTextColor(secundario)
+            setText(buscaListas); setSelection(text.length)
+            background = GradientDrawable().apply {
+                setColor(superficie); cornerRadius = dp(16).toFloat(); setStroke(2, borda)
             }
-            c.addView(campo)
-            c.addView(botao("Adicionar", verde, Color.WHITE) {
-                val v = campo.text.toString().trim()
-                if (v.isNotEmpty()) {
-                    val novo = (p.getStringSet(chave, padrao) ?: padrao).toMutableSet()
-                    novo.add(v); p.edit().putStringSet(chave, novo).apply()
-                    tocarSom("tick"); aviso("Adicionado à lista"); mostrarAba(2)
-                }
-            })
-            conteudo.addView(c)
+            setPadding(dp(16), dp(14), dp(16), dp(14))
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) }
         }
-        secao("Barrados", "Estes números nunca tocam.", "numeros", emptySet())
-        secao("VIP", "Passam sempre, mesmo no modo foco e à noite.", "vip", emptySet())
-        secao("Prefixos", "Todo número começando assim cai. 0800 e 0300 já vêm de fábrica.",
-            "prefixos", setOf("0800", "0300"))
+        conteudo.addView(busca)
+        val area = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        conteudo.addView(area)
+
+        fun desenharSecoes() {
+            area.removeAllViews()
+            val termo = buscaListas.trim()
+            fun secao(titulo: String, explicacao: String, chave: String, padrao: Set<String>) {
+                val todos = (p.getStringSet(chave, padrao) ?: padrao).sorted()
+                val itens = if (termo.isEmpty()) todos
+                    else todos.filter { it.contains(termo, ignoreCase = true) }
+                if (termo.isNotEmpty() && itens.isEmpty()) return
+                val c = cartao()
+                c.addView(texto("$titulo (${todos.size})", 20f, tinta, true))
+                c.addView(texto(explicacao, 15f, secundario).apply { setPadding(0, dp(4), 0, dp(10)) })
+                if (itens.isEmpty()) c.addView(texto("Nada aqui ainda.", 16f, secundario))
+                else itens.forEach { item ->
+                    val linha = LinearLayout(this).apply {
+                        orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                    }
+                    linha.addView(texto(item, 18f, tinta).apply { setPadding(0, dp(7), 0, dp(7)) },
+                        LinearLayout.LayoutParams(0, -2, 1f))
+                    linha.addView(texto("remover", 14f, vermelho, true).apply {
+                        setPadding(dp(12), dp(8), dp(4), dp(8))
+                        setOnClickListener {
+                            val novo = (p.getStringSet(chave, padrao) ?: padrao).toMutableSet()
+                            novo.remove(item); p.edit().putStringSet(chave, novo).apply()
+                            tocarSom("tick"); aviso("Removido de $titulo"); desenharSecoes()
+                        }
+                    })
+                    c.addView(linha)
+                }
+                val campo = EditText(this).apply {
+                    hint = "Adicionar número ou prefixo"; textSize = 16f
+                    setTextColor(tinta); setHintTextColor(secundario)
+                    inputType = android.text.InputType.TYPE_CLASS_PHONE
+                }
+                c.addView(campo)
+                c.addView(botao("Adicionar", verde, Color.WHITE) {
+                    val v = campo.text.toString().trim()
+                    if (v.isNotEmpty()) {
+                        val novo = (p.getStringSet(chave, padrao) ?: padrao).toMutableSet()
+                        novo.add(v); p.edit().putStringSet(chave, novo).apply()
+                        tocarSom("tick"); aviso("Adicionado à lista"); desenharSecoes()
+                    }
+                })
+                area.addView(c)
+            }
+            secao("Barrados", "Estes números nunca tocam.", "numeros", emptySet())
+            secao("VIP", "Passam sempre, mesmo no modo foco e à noite.", "vip", emptySet())
+            secao("Prefixos", "Todo número começando assim cai. 0800 e 0300 já vêm de fábrica.",
+                "prefixos", setOf("0800", "0300"))
+            if (area.childCount == 0) {
+                val c = cartao()
+                c.addView(texto("Nada encontrado para \"$termo\".", 17f, tinta, true))
+                c.addView(texto("Confira os dígitos ou limpe a busca.",
+                    15f, secundario).apply { setPadding(0, dp(4), 0, 0) })
+                area.addView(c)
+            }
+        }
+        desenharSecoes()
+        busca.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(t: CharSequence?, a: Int, b: Int, c: Int) {}
+            override fun onTextChanged(t: CharSequence?, a: Int, b: Int, c: Int) {}
+            override fun afterTextChanged(t: Editable?) {
+                buscaListas = t?.toString() ?: ""
+                desenharSecoes()
+            }
+        })
     }
 
     private fun aplicarNivel(nivel: String) {
@@ -680,7 +782,7 @@ class MainActivity : Activity() {
                 orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
                 setPadding(dp(8), dp(14), dp(8), dp(14))
                 background = GradientDrawable().apply {
-                    setColor(if (selecionado) Color.parseColor("#DDF0E9") else Color.WHITE)
+                    setColor(if (selecionado) ativoBg else superficie)
                     cornerRadius = dp(18).toFloat()
                     setStroke(if (selecionado) 4 else 2, if (selecionado) verde else borda)
                 }
@@ -752,8 +854,253 @@ class MainActivity : Activity() {
         regra("Vibração", "Toque curto de confirmação ao ligar e desligar regras.",
             "vibracao", true, "vibracao",
             Color.parseColor("#F1EAD9"), tinta)
+        regra("Modo escuro", "Guarita à noite: fundo escuro, mesmo verde de plantão.",
+            "tema_escuro", escuro, "noite",
+            Color.parseColor("#DCE8EC"), Color.parseColor("#0E2A2E"))
+        // a regra acima grava a preferência; recria a tela para aplicar na hora
+        conteudo.getChildAt(conteudo.childCount - 1).let { cartaoTema ->
+            (cartaoTema as? LinearLayout)?.let { c ->
+                (c.getChildAt(0) as? LinearLayout)?.let { linha ->
+                    (linha.getChildAt(2) as? Switch)?.setOnCheckedChangeListener { _, v ->
+                        p.edit().putBoolean("tema_escuro", v).apply()
+                        tocarSom("tick"); vibrar(); recreate()
+                    }
+                }
+            }
+        }
+
+        // backup das regras
+        conteudo.addView(texto("Backup das regras", 19f, tinta, true)
+            .apply { setPadding(0, dp(10), 0, dp(4)) })
+        conteudo.addView(texto(
+            "Exporte suas regras e listas num arquivo e importe em outro aparelho. O histórico não vai junto.",
+            15f, secundario).apply { setPadding(0, 0, 0, dp(12)) })
+        val linhaBackup = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        linhaBackup.addView(botao("Exportar", verde, Color.WHITE) { exportarRegras() }
+            .apply { layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+                .apply { rightMargin = dp(6) } })
+        linhaBackup.addView(botao("Importar", superficie, tinta) { importarRegras() }
+            .apply { layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+                .apply { leftMargin = dp(6) } })
+        conteudo.addView(linhaBackup)
+
         conteudo.addView(texto("Tudo fica neste aparelho. Nenhum número sai daqui.",
             14f, secundario).apply { setPadding(0, dp(6), 0, dp(10)) })
+    }
+
+    /** Folha inferior ao tocar numa chamada barrada: permitir ou barrar sempre. */
+    private fun folhaHistorico(quando: Long, numero: String, motivo: String) {
+        val p = prefs()
+        val dialogo = Dialog(this)
+        val folha = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(24), dp(14), dp(24), dp(24))
+            background = GradientDrawable().apply {
+                setColor(superficie)
+                cornerRadii = floatArrayOf(dp(28).toFloat(), dp(28).toFloat(),
+                    dp(28).toFloat(), dp(28).toFloat(), 0f, 0f, 0f, 0f)
+            }
+        }
+        folha.addView(View(this).apply {
+            background = GradientDrawable().apply {
+                setColor(borda); cornerRadius = 999f
+            }
+            layoutParams = LinearLayout.LayoutParams(dp(44), dp(5)).apply {
+                gravity = Gravity.CENTER_HORIZONTAL; bottomMargin = dp(16)
+            }
+        })
+        folha.addView(texto(numero.ifEmpty { "Número oculto" }, 24f, tinta, true))
+        val formato = SimpleDateFormat("dd/MM 'às' HH:mm", Locale("pt", "BR"))
+        val (rotulo, _) = etiquetaMotivo(motivo, numero)
+        folha.addView(texto(
+            (if (quando > 0) formato.format(java.util.Date(quando)) + " · " else "") +
+                "motivo: $rotulo",
+            15f, secundario).apply { setPadding(0, dp(4), 0, dp(18)) })
+        if (numero.filter { it.isDigit() }.isEmpty()) {
+            folha.addView(texto(
+                "Chamada sem número não dá pra colocar em lista. A regra de números ocultos cuida dela.",
+                16f, secundario).apply { setPadding(0, 0, 0, dp(14)) })
+        } else {
+            folha.addView(botao("Permitir sempre", verde, Color.WHITE) {
+                val vip = (p.getStringSet("vip", emptySet()) ?: emptySet()).toMutableSet()
+                vip.add(numero)
+                val barrados = (p.getStringSet("numeros", emptySet()) ?: emptySet()).toMutableSet()
+                barrados.remove(numero)
+                p.edit().putStringSet("vip", vip).putStringSet("numeros", barrados).apply()
+                tocarSom("carimbo"); aviso("$numero agora é VIP e passa sempre")
+                dialogo.dismiss()
+            })
+            folha.addView(botao("Barrar sempre", superficie, vermelho) {
+                val barrados = (p.getStringSet("numeros", emptySet()) ?: emptySet()).toMutableSet()
+                barrados.add(numero)
+                val vip = (p.getStringSet("vip", emptySet()) ?: emptySet()).toMutableSet()
+                vip.remove(numero)
+                p.edit().putStringSet("numeros", barrados).putStringSet("vip", vip).apply()
+                tocarSom("cancela"); vibrar(30); aviso("$numero entrou na lista de barrados")
+                dialogo.dismiss()
+            })
+        }
+        folha.addView(botao("Fechar", superficie, secundario) { dialogo.dismiss() })
+        dialogo.setContentView(folha)
+        dialogo.window?.apply {
+            setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
+            setLayout(-1, -2)
+            setGravity(Gravity.BOTTOM)
+            setWindowAnimations(android.R.style.Animation_InputMethod)
+        }
+        dialogo.show()
+    }
+
+    // ---- exportar / importar regras (JSON via seletor de arquivos do Android) ----
+    private fun regrasParaJson(): String {
+        val p = prefs()
+        val json = JSONObject()
+        json.put("app", "porteiro-de-chamadas")
+        json.put("versao_backup", 1)
+        for (chave in listOf("ocultos", "so_contatos", "repetidas", "silencio_noite",
+            "panico", "sons", "vibracao", "tema_escuro")) {
+            if (p.contains(chave)) json.put(chave, p.getBoolean(chave, false))
+        }
+        json.put("nivel", p.getString("nivel", "equilibrado"))
+        for (chave in listOf("numeros", "vip", "prefixos")) {
+            val itens = p.getStringSet(chave, emptySet()) ?: emptySet()
+            json.put(chave, JSONArray(itens.sorted()))
+        }
+        return json.toString(2)
+    }
+
+    private fun aplicarJsonRegras(textoJson: String): Boolean {
+        return try {
+            val json = JSONObject(textoJson)
+            if (json.optString("app") != "porteiro-de-chamadas") return false
+            val e = prefs().edit()
+            for (chave in listOf("ocultos", "so_contatos", "repetidas", "silencio_noite",
+                "panico", "sons", "vibracao", "tema_escuro")) {
+                if (json.has(chave)) e.putBoolean(chave, json.optBoolean(chave))
+            }
+            if (json.has("nivel")) e.putString("nivel", json.optString("nivel", "equilibrado"))
+            for (chave in listOf("numeros", "vip", "prefixos")) {
+                val arr = json.optJSONArray(chave) ?: continue
+                val itens = mutableSetOf<String>()
+                for (i in 0 until arr.length()) itens.add(arr.optString(i))
+                e.putStringSet(chave, itens)
+            }
+            e.apply()
+            true
+        } catch (ex: Exception) { false }
+    }
+
+    private fun exportarRegras() {
+        try {
+            startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = "application/json"
+                putExtra(Intent.EXTRA_TITLE, "porteiro-regras.json")
+            }, 41)
+        } catch (e: Exception) { aviso("Não consegui abrir o seletor de arquivos") }
+    }
+
+    private fun importarRegras() {
+        try {
+            startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = "*/*"
+            }, 42)
+        } catch (e: Exception) { aviso("Não consegui abrir o seletor de arquivos") }
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        val uri = data?.data ?: return
+        if (resultCode != RESULT_OK) return
+        thread {
+            try {
+                if (requestCode == 41) {
+                    contentResolver.openOutputStream(uri)?.use {
+                        it.write(regrasParaJson().toByteArray(Charsets.UTF_8))
+                    }
+                    runOnUiThread { tocarSom("carimbo"); aviso("Regras exportadas") }
+                } else if (requestCode == 42) {
+                    val textoJson = contentResolver.openInputStream(uri)
+                        ?.bufferedReader()?.readText() ?: ""
+                    val ok = aplicarJsonRegras(textoJson)
+                    runOnUiThread {
+                        if (ok) {
+                            tocarSom("carimbo"); aviso("Regras importadas")
+                            WidgetPorteiro.atualizarTodos(this)
+                            recreate()
+                        } else aviso("Esse arquivo não é um backup do Porteiro")
+                    }
+                }
+            } catch (e: Exception) {
+                runOnUiThread { aviso("Não consegui concluir. Tenta de novo.") }
+            }
+        }
+    }
+
+    /** Primeira abertura: checklist curto, sem carrossel, com "Agora não". */
+    private fun mostrarOnboarding() {
+        barraAbas.visibility = View.GONE
+        conteudo.removeAllViews()
+        conteudo.gravity = Gravity.CENTER_HORIZONTAL
+        val mascote = MascoteView(this, "plantao")
+        conteudo.addView(mascote, LinearLayout.LayoutParams(dp(170), dp(170)).apply {
+            gravity = Gravity.CENTER_HORIZONTAL
+        })
+        mascote.post { mascote.animar() }
+        conteudo.addView(texto("Porteiro de Chamadas", 30f, tinta, true).apply {
+            gravity = Gravity.CENTER; setPadding(0, dp(10), 0, 0)
+        })
+        conteudo.addView(texto("Menos spam. Você decide quem passa.\nTrês passos e a guarita abre.",
+            16f, secundario).apply {
+            gravity = Gravity.CENTER; setPadding(0, dp(6), 0, dp(22))
+        })
+
+        fun passo(numeroPasso: String, titulo: String, explicacao: String): LinearLayout {
+            val c = cartao()
+            c.addView(texto("$numeroPasso · $titulo", 18f, tinta, true))
+            c.addView(texto(explicacao, 15f, secundario).apply { setPadding(0, dp(4), 0, dp(12)) })
+            conteudo.addView(c)
+            return c
+        }
+        val passo1 = passo("1", "Ativar a proteção",
+            "O Android vai pedir permissão pra o Porteiro barrar chamadas. Sem isso, ele só olha.")
+        passo1.addView(botao("Ativar proteção", verde, Color.WHITE) {
+            tocarSom("carimbo"); ativarProtecao()
+        })
+        val passo2 = passo("2", "Escolher o nível",
+            "Equilibrado barra ocultos, prefixos de spam e insistentes. Dá pra mudar depois em Regras.")
+        val linhaNiveis = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        listOf("leve" to "Leve", "equilibrado" to "Equilibrado", "trancado" to "Trancado")
+            .forEachIndexed { idx, (chave, nome) ->
+                linhaNiveis.addView(botao(nome, superficie, tinta) {
+                    aplicarNivel(chave); tocarSom("tick"); aviso("Nível $nome escolhido")
+                }.apply {
+                    layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply {
+                        if (idx > 0) leftMargin = dp(5)
+                        if (idx < 2) rightMargin = dp(5)
+                    }
+                })
+            }
+        passo2.addView(linhaNiveis)
+        val passo3 = passo("3", "Pronto",
+            "Contatos sempre passam. Quem for barrado aparece no histórico, com o motivo, e você recebe notificação.")
+        passo3.addView(botao("Começar", verde, Color.WHITE) {
+            prefs().edit().putBoolean("onboarding_visto", true).apply()
+            tocarSom("carimbo"); vibrar(30)
+            conteudo.gravity = Gravity.NO_GRAVITY
+            barraAbas.visibility = View.VISIBLE
+            mostrarAba(0)
+        })
+        conteudo.addView(texto("Agora não", 16f, secundario, true).apply {
+            gravity = Gravity.CENTER; setPadding(0, dp(8), 0, dp(16))
+            setOnClickListener {
+                prefs().edit().putBoolean("onboarding_visto", true).apply()
+                conteudo.gravity = Gravity.NO_GRAVITY
+                barraAbas.visibility = View.VISIBLE
+                mostrarAba(0)
+            }
+        })
     }
 
     private fun ativarProtecao() {
@@ -769,7 +1116,7 @@ class MainActivity : Activity() {
     private fun aviso(t: String) = Toast.makeText(this, t, Toast.LENGTH_SHORT).show()
 
     private fun atualizar() {
-        val versaoAtual = 14 // versao 1.4
+        val versaoAtual = 15 // versao 1.5
         val aviso = texto("Procurando atualização...", 14f, secundario)
         conteudo.addView(aviso)
         thread {
@@ -777,7 +1124,7 @@ class MainActivity : Activity() {
                 val conexao = URL(
                     "https://api.github.com/repos/Infinity669/bloqueia-chamadas/releases/latest")
                     .openConnection().apply {
-                        setRequestProperty("User-Agent", "PorteiroDeChamadas/1.4")
+                        setRequestProperty("User-Agent", "PorteiroDeChamadas/1.5")
                         connectTimeout = 8000; readTimeout = 8000
                     }
                 val json = conexao.getInputStream().bufferedReader().readText()
@@ -796,7 +1143,7 @@ class MainActivity : Activity() {
                                 try {
                                     val arquivo = java.io.File(cacheDir, "atualizacao.apk")
                                     val dl = URL(link).openConnection().apply {
-                                        setRequestProperty("User-Agent", "PorteiroDeChamadas/1.4")
+                                        setRequestProperty("User-Agent", "PorteiroDeChamadas/1.5")
                                     }
                                     dl.getInputStream().use { entrada ->
                                         arquivo.outputStream().use { entrada.copyTo(it) }
@@ -830,7 +1177,7 @@ class MainActivity : Activity() {
                                 }
                             }
                         }
-                    } else aviso.text = "Você está na versão mais nova, 1.4."
+                    } else aviso.text = "Você está na versão mais nova, 1.5."
                 }
             } catch (e: Exception) {
                 runOnUiThread { aviso.text = "Sem conexão para procurar atualização." }
