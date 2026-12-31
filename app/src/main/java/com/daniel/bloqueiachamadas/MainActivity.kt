@@ -21,7 +21,7 @@ class MainActivity : Activity() {
         val raiz = ScrollView(this).apply { setBackgroundColor(asfalto) }
         val col = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(56, 72, 56, 72)
+            setPadding(60, 64, 60, 64)
         }
         raiz.addView(col)
 
@@ -56,10 +56,8 @@ class MainActivity : Activity() {
 
         col.addView(texto("PORTEIRO", 54f, osso, true))
         col.addView(texto("DE CHAMADAS", 20f, amarelo, true))
-        col.addView(texto("1. Toque em Ativar protecao e aceite. " +
-            "2. Libere os contatos. 3. Escolha as regras abaixo. Pronto, " +
-            "o resto e com ele.", 15f, osso))
-        col.addView(texto("QUEM ENTRA, QUEM FICA DE FORA", 12f, amarelo, true))
+        col.addView(texto("Menos spam. Você decide quem passa.", 15f, osso))
+        col.addView(texto("DE PLANTÃO", 12f, amarelo, true))
         col.addView(faixa())
 
         val hist = (prefs.getString("historico", "") ?: "")
@@ -70,18 +68,18 @@ class MainActivity : Activity() {
         }
         col.addView(texto("BARRADAS HOJE", 12f, amarelo, true))
         col.addView(texto(hoje.toString(), 110f, amarelo, true))
-        col.addView(texto("${hist.size} no total. Nenhuma expira, nenhum anuncio.", 15f, osso))
+        col.addView(texto(if (hist.isEmpty()) "Portaria tranquila. Quando o spam tentar, aparece aqui com o motivo." else "${hist.size} no total. Nenhuma expira, nenhum anúncio.", 15f, osso))
         col.addView(faixa())
 
         col.addView(texto("REGRAS DA PORTARIA", 12f, amarelo, true))
-        col.addView(interruptor("So contatos podem me ligar", "so_contatos", false))
-        col.addView(interruptor("Bloquear numeros ocultos", "bloquear_ocultos", true))
+        col.addView(interruptor("Só contatos podem me ligar", "so_contatos", false))
+        col.addView(interruptor("Bloquear números ocultos", "bloquear_ocultos", true))
         col.addView(interruptor("Permitir repetidas, 2x em 5 min", "repetidas", true))
-        col.addView(interruptor("Silencio a noite, 22h as 7h", "silencio_noite", false))
-        col.addView(interruptor("Botao de panico ligado", "panico", false))
+        col.addView(interruptor("Silêncio à noite, 22h as 7h", "silencio_noite", false))
+        col.addView(interruptor("Botão de pânico ligado", "panico", false))
         col.addView(faixa())
 
-        col.addView(botao("ATIVAR PROTECAO", amarelo, asfalto) {
+        col.addView(botao("ATIVAR PROTEÇÃO", amarelo, asfalto) {
             val rm = getSystemService(RoleManager::class.java)
             if (rm.isRoleAvailable(RoleManager.ROLE_CALL_SCREENING) &&
                 !rm.isRoleHeld(RoleManager.ROLE_CALL_SCREENING)) {
@@ -95,7 +93,7 @@ class MainActivity : Activity() {
             Toast.makeText(this, "Porteira aberta por 10 minutos",
                 Toast.LENGTH_SHORT).show()
         })
-        col.addView(botao("MODO FOCO POR 1 HORA", vermelho, osso) {
+        col.addView(botao("MODO FOCO POR 1 HORA", osso, asfalto) {
             prefs.edit().putLong("foco_ate",
                 System.currentTimeMillis() + 60 * 60 * 1000L).apply()
             Toast.makeText(this, "Foco ligado por 1 hora", Toast.LENGTH_SHORT).show()
@@ -103,7 +101,7 @@ class MainActivity : Activity() {
         col.addView(faixa())
 
         val campo = EditText(this).apply {
-            hint = "Numero para barrar ou prefixo, ex 0800"
+            hint = "Número para barrar ou prefixo, ex 0800"
             setTextColor(osso); setHintTextColor(Color.GRAY); textSize = 17f
         }
         col.addView(campo)
@@ -122,9 +120,9 @@ class MainActivity : Activity() {
         })
         col.addView(faixa())
 
-        col.addView(texto("ULTIMAS BARRADAS", 12f, amarelo, true))
+        col.addView(texto("ÚLTIMAS BARRADAS", 12f, amarelo, true))
         if (hist.isEmpty()) col.addView(texto(
-            "Nenhuma ainda. Quando o spam tentar, aparece aqui com o motivo.",
+            "Portaria tranquila. Nenhuma chamada barrada ainda.",
             15f, osso))
         hist.take(15).forEach { linha ->
             val p = linha.split("|")
