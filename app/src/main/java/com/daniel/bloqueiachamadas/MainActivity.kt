@@ -6,7 +6,11 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.animation.ObjectAnimator
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
+import java.net.URL
+import kotlin.concurrent.thread
 import android.view.animation.DecelerateInterpolator
 import android.view.Gravity
 import android.widget.*
@@ -142,6 +146,30 @@ class MainActivity : Activity() {
             col.addView(texto((p.getOrNull(1) ?: "").uppercase(), 11f, vermelho, true))
         }
         col.addView(faixa())
+        val versaoAtual = 2
+        val aviso = texto("Procurando atualização...", 14f, osso)
+        col.addView(aviso)
+        thread {
+            try {
+                val json = URL("https://api.github.com/repos/Infinity669/bloqueia-chamadas/releases/latest")
+                    .readText()
+                val tag = Regex("\"tag_name\"\\s*:\\s*\"v?(\\d+)\"")
+                    .find(json)?.groupValues?.get(1)?.toIntOrNull() ?: versaoAtual
+                val link = Regex("\"browser_download_url\"\\s*:\\s*\"([^\"]+\.apk)\"")
+                    .find(json)?.groupValues?.get(1)
+                runOnUiThread {
+                    if (tag > versaoAtual && link != null) {
+                        aviso.text = "Nova versão disponível. Toque para atualizar."
+                        aviso.setTextColor(amarelo)
+                        aviso.setOnClickListener {
+                            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link)))
+                        }
+                    } else aviso.text = "Você está na versão mais nova."
+                }
+            } catch (e: Exception) {
+                runOnUiThread { aviso.text = "Sem conexão para procurar atualização." }
+            }
+        }
         col.addView(texto("Tudo fica no teu aparelho. Nenhum numero sai daqui.",
             13f, osso).apply { gravity = Gravity.START })
         setContentView(raiz)
