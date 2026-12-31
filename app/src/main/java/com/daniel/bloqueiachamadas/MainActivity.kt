@@ -83,7 +83,7 @@ class MainActivity : Activity() {
 
     private fun desenharAbas() {
         barraAbas.removeAllViews()
-        listOf("Portaria", "Histórico", "Listas", "Regras").forEachIndexed { i, nome ->
+        listOf("⌂ Portaria", "◷ Histórico", "☰ Listas", "⚙ Regras").forEachIndexed { i, nome ->
             val ativo = i == abaAtual
             barraAbas.addView(Button(this).apply {
                 text = nome; textSize = 15f; isAllCaps = false
@@ -251,7 +251,7 @@ class MainActivity : Activity() {
     private fun aviso(t: String) = Toast.makeText(this, t, Toast.LENGTH_SHORT).show()
 
     private fun atualizar() {
-        val versaoAtual = 10 // versao 1.0
+        val versaoAtual = 11 // versao 1.1
         val aviso = texto("Procurando atualização...", 14f, secundario)
         conteudo.addView(aviso)
         thread {
@@ -284,7 +284,7 @@ class MainActivity : Activity() {
                                 }
                             }
                         }
-                    } else aviso.text = "Você está na versão mais nova, 1.0."
+                    } else aviso.text = "Você está na versão mais nova, 1.1."
                 }
             } catch (e: Exception) {
                 runOnUiThread { aviso.text = "Sem conexão para procurar atualização." }
