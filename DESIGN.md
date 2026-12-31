@@ -35,3 +35,12 @@ alinhado a esquerda, faixas amarelas como as de obra.
 - Precisa: icone, capturas, descricao, politica de
   privacidade publica e teste fechado com 12 pessoas
   por 14 dias em conta pessoal nova.
+
+## Visual 1.7, guarita de sinalizacao
+Faixa listrada ambar/petroleo como assinatura, heroi plano petroleo
+sem gradiente, selo carimbo ambar, numero condensado gigante,
+linha picotada de talao como divisor, abas com icone desenhado,
+botoes com labio inferior, resumo util em cada tela.
+Claro: fundo #F1EFE7, superficie #FFFEF9, tinta #102A2C,
+verde #0B6B57, ambar #E8A317. Escuro: fundo #0C1416,
+superficie #162124, tinta #F2EFE4. Contraste auditado >= 4,5:1.
