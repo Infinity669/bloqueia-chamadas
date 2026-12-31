@@ -14,10 +14,6 @@ import android.graphics.Typeface
 import android.graphics.DashPathEffect
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.LayerDrawable
-import android.media.AudioAttributes
-import android.media.AudioManager
-import android.media.SoundPool
-import android.media.ToneGenerator
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -52,9 +48,9 @@ class CancelaView(ctx: Context, anguloInicial: Float) : View(ctx) {
     private var animadorBrilho: ValueAnimator? = null
     private var animadorBraco: ValueAnimator? = null
     private val tinta = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val ambar = Color.parseColor("#E8A317")
+    private val ambar = Color.parseColor("#FFC400")
     private val osso = Color.parseColor("#F7F4EE")
-    private val petroleo = Color.parseColor("#0B3B3A")
+    private val petroleo = Color.parseColor("#141414")
 
     /** Estado real da porteira, pra saber pra onde voltar se o arrasto cancelar. */
     var aberta = anguloInicial > 19f
@@ -140,15 +136,6 @@ class CancelaView(ctx: Context, anguloInicial: Float) : View(ctx) {
         val baseY = height - 14f * dens
         val pivoX = 34f * dens
         val pivoY = baseY - 34f * dens
-        // vagalumes da guarita: pontinhos vivos piscando no fundo do herói
-        tinta.style = Paint.Style.FILL
-        val pontos = listOf(0.16f to 0.16f, 0.38f to 0.08f, 0.58f to 0.20f,
-            0.76f to 0.10f, 0.90f to 0.26f, 0.48f to 0.34f, 0.68f to 0.40f)
-        pontos.forEachIndexed { i, (fx, fy) ->
-            val pulso = (kotlin.math.sin(brilho * 6.28f + i * 1.7f) * 0.5f + 0.5f)
-            tinta.color = Color.argb((26 + pulso * 66).toInt(), 255, 214, 110)
-            c.drawCircle(width * fx, height * fy, (1.6f + pulso * 1.5f) * dens, tinta)
-        }
         // chão
         tinta.color = Color.argb(70, 247, 244, 238)
         tinta.strokeWidth = 3f * dens; tinta.style = Paint.Style.STROKE
@@ -161,7 +148,7 @@ class CancelaView(ctx: Context, anguloInicial: Float) : View(ctx) {
         c.drawRoundRect(RectF(pivoX - 17f * dens, pivoY - 20f * dens,
             pivoX + 17f * dens, pivoY - 4f * dens), 5f * dens, 5f * dens, tinta)
         // lampada de sinalizacao piscando no topo do poste
-        tinta.color = Color.argb((70 + 150 * brilho).toInt(), 232, 163, 23)
+        tinta.color = Color.argb((70 + 150 * brilho).toInt(), 255, 196, 0)
         c.drawCircle(pivoX, pivoY - 27f * dens, (6f + 4f * brilho) * dens, tinta)
         tinta.color = Color.argb((150 + 105 * brilho).toInt(), 255, 214, 110)
         c.drawCircle(pivoX, pivoY - 27f * dens, 4.5f * dens, tinta)
@@ -247,7 +234,7 @@ class FaixaView(ctx: Context) : View(ctx) {
     }
     override fun onDraw(c: Canvas) {
         val dens = resources.displayMetrics.density
-        val cores = listOf("#E8A317", "#0B3336")
+        val cores = listOf("#FFC400", "#141414")
         val passo = width / 5f
         // listras marchando devagar, como faixa de sinalização viva
         val desloc = fase * passo * 2f
@@ -283,12 +270,13 @@ class IconeView(ctx: Context, private val tipo: String, fundoCor: Int,
         val dens = resources.displayMetrics.density
         if (fundoCor != Color.TRANSPARENT) {
             p.style = Paint.Style.FILL; p.color = fundoCor
-            c.drawRoundRect(RectF(0f, 0f, width.toFloat(), height.toFloat()),
-                14f * dens, 14f * dens, p)
+            c.drawRect(RectF(0f, 0f, width.toFloat(), height.toFloat()), p)
+            p.style = Paint.Style.STROKE; p.strokeWidth = 1.5f * dens; p.color = traco
+            c.drawRect(RectF(dens, dens, width - dens, height - dens), p)
         }
         // glifo de 24dp centrado: respiro maior dentro do quadradinho pastel,
         // quase cheio nas abas (fundo transparente)
-        val margem = ((if (fundoCor == Color.TRANSPARENT) 2 else 10) * dens).toInt()
+        val margem = ((if (fundoCor == Color.TRANSPARENT) 5 else 11) * dens).toInt()
         desenho?.setBounds(margem, margem, width - margem, height - margem)
         desenho?.draw(c)
     }
@@ -361,18 +349,18 @@ class SemanaView(ctx: Context, private val valores: IntArray,
             val altura = (alturaTotal * local * mola).coerceAtLeast(4f * dens)
             p.style = Paint.Style.FILL
             p.color = when {
-                i == selecionado -> Color.parseColor("#E8A317")
+                i == selecionado -> Color.parseColor("#FFC400")
                 i == 6 -> Color.argb(235, 232, 163, 23)
-                else -> Color.argb(150, 221, 240, 233)
+                else -> Color.argb(150, 245, 242, 234)
             }
             val largura = if (i == selecionado) larguraBarra * 1.22f else larguraBarra
             c.drawRoundRect(RectF(cx - largura / 2, areaBarra - altura,
-                cx + largura / 2, areaBarra), 6f * dens, 6f * dens, p)
+                cx + largura / 2, areaBarra), 2f * dens, 2f * dens, p)
             if (i == selecionado) {
                 p.style = Paint.Style.STROKE; p.strokeWidth = 2f * dens
                 p.color = Color.parseColor("#F7F4EE")
                 c.drawRoundRect(RectF(cx - largura / 2, areaBarra - altura,
-                    cx + largura / 2, areaBarra), 6f * dens, 6f * dens, p)
+                    cx + largura / 2, areaBarra), 2f * dens, 2f * dens, p)
                 p.style = Paint.Style.FILL
             }
             if ((valores[i] > 0 || i == selecionado) && local > 0.55f) {
@@ -381,7 +369,7 @@ class SemanaView(ctx: Context, private val valores: IntArray,
                 p.typeface = Typeface.create("sans-serif", Typeface.BOLD)
                 c.drawText(valores[i].toString(), cx, areaBarra - altura - 5f * dens, p)
             }
-            p.color = Color.argb(200, 221, 240, 233); p.textSize = 11f * dens
+            p.color = Color.argb(200, 245, 242, 234); p.textSize = 11f * dens
             p.typeface = Typeface.create("sans-serif", Typeface.NORMAL)
             c.drawText(rotulos[i], cx, height - 6f * dens, p)
         }
@@ -391,18 +379,18 @@ class SemanaView(ctx: Context, private val valores: IntArray,
 class MainActivity : Activity() {
     // paleta resolvida no onCreate conforme o modo escuro
     private var escuro = false
-    private var fundo = Color.parseColor("#F1EFE7")
-    private var superficie = Color.parseColor("#FFFEF9")
-    private var superficie2 = Color.parseColor("#E9E7DC")
-    private var tinta = Color.parseColor("#102A2C")
+    private var fundo = Color.parseColor("#F5F2EA")
+    private var superficie = Color.parseColor("#FFFFFF")
+    private var superficie2 = Color.parseColor("#EAE4D3")
+    private var tinta = Color.parseColor("#141414")
     private var verde = Color.parseColor("#0B6B57")
     private var verdeEscuro = Color.parseColor("#084C3E")
-    private var ativoBg = Color.parseColor("#D9ECE3")
-    private val ambar = Color.parseColor("#E8A317")
+    private var ativoBg = Color.parseColor("#FFE9A8")
+    private val ambar = Color.parseColor("#FFC400")
     private var vermelho = Color.parseColor("#B93425")
-    private var bordaBotao = Color.parseColor("#7D7460")
-    private var secundario = Color.parseColor("#526664")
-    private var borda = Color.parseColor("#DCD8C9")
+    private var bordaBotao = Color.parseColor("#141414")
+    private var secundario = Color.parseColor("#4A4A44")
+    private var borda = Color.parseColor("#C9C2AC")
     private var buscaListas = ""
     private var abaAtual = 0
     private lateinit var conteudo: LinearLayout
@@ -414,10 +402,6 @@ class MainActivity : Activity() {
     private var toqueX = 0f
     private var toqueY = 0f
     private var arrastandoAba = false
-    private var sons: SoundPool? = null
-    private val somIds = mutableMapOf<String, Int>()
-    private val sonsProntos = mutableSetOf<Int>()
-    private var somPendente: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -426,23 +410,22 @@ class MainActivity : Activity() {
                 android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
                 android.content.res.Configuration.UI_MODE_NIGHT_YES)
         if (escuro) {
-            fundo = Color.parseColor("#0C1416")
-            superficie = Color.parseColor("#162124")
-            superficie2 = Color.parseColor("#1E2C2F")
-            tinta = Color.parseColor("#F2EFE4")
+            fundo = Color.parseColor("#141414")
+            superficie = Color.parseColor("#1F1F1D")
+            superficie2 = Color.parseColor("#2B2B27")
+            tinta = Color.parseColor("#F5F2EA")
             verde = Color.parseColor("#0B6B57") // branco em cima passa de 5:1
             vermelho = Color.parseColor("#FF9585")
-            bordaBotao = Color.parseColor("#7E969C")
+            bordaBotao = Color.parseColor("#F5F2EA")
             verdeEscuro = Color.parseColor("#8FE0C9")
-            ativoBg = Color.parseColor("#143E34")
-            secundario = Color.parseColor("#AEBBB6")
-            borda = Color.parseColor("#2B3B3E")
+            ativoBg = Color.parseColor("#3D3405")
+            secundario = Color.parseColor("#B8B2A2")
+            borda = Color.parseColor("#3D3D37")
         }
         window.statusBarColor = fundo
         window.navigationBarColor = superficie
         if (!escuro) window.decorView.systemUiVisibility =
             View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
-        prepararSons()
         WidgetPorteiro.atualizarTodos(this)
         val raiz = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; setBackgroundColor(fundo)
@@ -455,7 +438,7 @@ class MainActivity : Activity() {
         raiz.addView(rolagem, LinearLayout.LayoutParams(-1, 0, 1f))
         barraAbas = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL; setBackgroundColor(superficie)
-            setPadding(dp(8), dp(8), dp(8), dp(14)); elevation = dp(8).toFloat()
+            setPadding(dp(8), dp(8), dp(8), dp(14)); elevation = 0f
         }
         raiz.addView(barraAbas)
         setContentView(raiz)
@@ -466,7 +449,7 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         tarefaContagem?.let { relogio.removeCallbacks(it) }
-        sons?.release(); super.onDestroy()
+        super.onDestroy()
     }
 
     /** Deslizar o dedo pro lado troca de aba, com a tela seguindo o dedo.
@@ -518,60 +501,6 @@ class MainActivity : Activity() {
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
     private fun prefs() = getSharedPreferences("bloqueio", Context.MODE_PRIVATE)
 
-    private fun prepararSons() {
-        try {
-            // USAGE_MEDIA de proposito: a versao anterior usava
-            // USAGE_ASSISTANCE_SONIFICATION, que cai no volume de acessibilidade
-            // e ficava mudo no aparelho. Media segue o volume de midia, e o
-            // silencioso e respeitado na mao em tocarSom().
-            val pool = SoundPool.Builder().setMaxStreams(4)
-                .setAudioAttributes(AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_MEDIA)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
-                .build()
-            pool.setOnLoadCompleteListener { _, id, status ->
-                if (status == 0) {
-                    sonsProntos.add(id)
-                    val pendente = somPendente
-                    if (pendente != null && somIds[pendente] == id) {
-                        somPendente = null; tocarSom(pendente)
-                    }
-                }
-            }
-            for (nome in listOf("tick", "cancela", "carimbo")) {
-                val id = resources.getIdentifier(nome, "raw", packageName)
-                if (id != 0) somIds[nome] = pool.load(this, id, 1)
-            }
-            sons = pool
-        } catch (e: Exception) { sons = null }
-    }
-
-    /** Som da portaria pelo volume de mídia (USAGE_MEDIA).
-     *  A versão anterior calava tudo se o aparelho estivesse no vibra ou no
-     *  silencioso, então no uso real parecia que o som não existia. Agora quem
-     *  manda é o interruptor "Sons da portaria" e o volume de mídia, igual a
-     *  jogo e vídeo. Se o SoundPool falhar ou ainda não tiver carregado, cai
-     *  num tom do sistema pra nunca ficar mudo em silêncio. */
-    private fun tocarSom(nome: String, forcar: Boolean = false) {
-        if (!forcar && !prefs().getBoolean("sons", true)) return
-        val id = somIds[nome]
-        val tocou = if (id != null && id in sonsProntos) {
-            (sons?.play(id, 1f, 1f, 1, 0, 1f) ?: 0) != 0
-        } else false
-        if (!tocou) {
-            try {
-                val tom = ToneGenerator(AudioManager.STREAM_MUSIC, 100)
-                val tipo = when (nome) {
-                    "carimbo" -> ToneGenerator.TONE_PROP_ACK
-                    "cancela" -> ToneGenerator.TONE_PROP_NACK
-                    else -> ToneGenerator.TONE_PROP_BEEP
-                }
-                tom.startTone(tipo, 220)
-                relogio.postDelayed({ try { tom.release() } catch (e: Exception) { } }, 500)
-            } catch (e: Exception) { }
-        }
-    }
-
     /** Vibração que dá pra sentir de verdade: batida dupla forte, com uso de
      *  notificação. Sem declarar o uso, o Android trata como vibração de
      *  toque e some se a intensidade de toque do aparelho estiver baixa ou
@@ -610,9 +539,9 @@ class MainActivity : Activity() {
         }
     }
 
-    /** Som e vibracao juntos, no mesmo gesto. */
+    /** Só vibração: Daniel mandou remover o som das ações na 2.3. */
     private fun feedback(nome: String = "tick", forcar: Boolean = false) {
-        tocarSom(nome, forcar); vibrar(nome, forcar)
+        vibrar(nome, forcar)
     }
 
     /** Toque com mola: afunda ao encostar o dedo e volta com overshoot. */
@@ -634,9 +563,9 @@ class MainActivity : Activity() {
         for (i in 0 until conteudo.childCount) {
             val filho = conteudo.getChildAt(i)
             filho.alpha = 0f
-            filho.translationY = dp(30).toFloat()
+            filho.translationY = dp(18).toFloat()
             filho.translationX = (direcao * dp(22)).toFloat()
-            filho.scaleX = 0.98f; filho.scaleY = 0.98f
+            filho.scaleX = 1f; filho.scaleY = 1f
             filho.animate().alpha(1f).translationY(0f).translationX(0f)
                 .scaleX(1f).scaleY(1f)
                 .setStartDelay((minOf(i, 11) * 52).toLong())
@@ -660,25 +589,23 @@ class MainActivity : Activity() {
         background = GradientDrawable().apply {
             setColor(superficie)
             // canto superior esquerdo mais aberto: placa de guarita, não cartão genérico
-            cornerRadii = floatArrayOf(dp(26).toFloat(), dp(26).toFloat(),
-                dp(16).toFloat(), dp(16).toFloat(), dp(16).toFloat(), dp(16).toFloat(),
-                dp(16).toFloat(), dp(16).toFloat())
+            cornerRadii = floatArrayOf(dp(4).toFloat(), dp(4).toFloat(), dp(4).toFloat(), dp(4).toFloat(), dp(4).toFloat(), dp(4).toFloat(), dp(4).toFloat(), dp(4).toFloat())
             setStroke(dp(1), borda)
         }
-        elevation = dp(1).toFloat()
+        elevation = 0f
         layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) }
     }
 
     /** Fundo de botão com lábio inferior, como tecla física de portaria. */
     private fun fundoBotao(fundoCor: Int): LayerDrawable {
         val principal = GradientDrawable().apply {
-            setColor(fundoCor); cornerRadius = dp(15).toFloat()
+            setColor(fundoCor); cornerRadius = dp(4).toFloat()
             if (fundoCor == superficie) setStroke(dp(1) + 1, bordaBotao)
         }
         val labio = GradientDrawable().apply {
             setColor(if (fundoCor == superficie) bordaBotao
                      else Color.argb(255, 6, 51, 42))
-            cornerRadius = dp(15).toFloat()
+            cornerRadius = dp(4).toFloat()
         }
         return LayerDrawable(arrayOf(labio, principal)).apply {
             setLayerInset(0, 0, dp(4), 0, 0)
@@ -707,19 +634,19 @@ class MainActivity : Activity() {
             "aba_listas" to "Listas", "aba_regras" to "Regras")
         abas.forEachIndexed { i, (icone, nome) ->
             val ativo = i == abaAtual
-            val cor = if (ativo) Color.WHITE else secundario
+            val cor = if (ativo) Color.parseColor("#141414") else secundario
             val aba = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
                 setPadding(dp(4), dp(6), dp(4), dp(6))
-                minimumHeight = dp(62)
+                minimumHeight = dp(70)
                 clipChildren = false; clipToPadding = false
                 background = GradientDrawable().apply {
-                    setColor(if (ativo) verde else Color.TRANSPARENT)
-                    cornerRadius = dp(18).toFloat()
+                    setColor(if (ativo) ambar else Color.TRANSPARENT)
+                    cornerRadius = dp(4).toFloat()
                 }
                 isClickable = true; isFocusable = true
                 contentDescription = "Aba $nome" + if (ativo) ", selecionada" else ""
-                layoutParams = LinearLayout.LayoutParams(0, dp(62), 1f).apply {
+                layoutParams = LinearLayout.LayoutParams(0, dp(70), 1f).apply {
                     if (i > 0) leftMargin = dp(4)
                     if (i < 3) rightMargin = dp(4)
                 }
@@ -747,18 +674,18 @@ class MainActivity : Activity() {
             // na esquerda, brigando com o nome centrado embaixo.
             val caixaIcone = FrameLayout(this).apply {
                 clipChildren = false; clipToPadding = false
-                layoutParams = LinearLayout.LayoutParams(dp(38), dp(30)).apply {
+                layoutParams = LinearLayout.LayoutParams(dp(46), dp(36)).apply {
                     gravity = Gravity.CENTER_HORIZONTAL
                 }
             }
-            caixaIcone.addView(IconeView(this, icone, Color.TRANSPARENT, cor, 26).apply {
-                layoutParams = FrameLayout.LayoutParams(dp(26), dp(26), Gravity.CENTER)
+            caixaIcone.addView(IconeView(this, icone, Color.TRANSPARENT, cor, 30).apply {
+                layoutParams = FrameLayout.LayoutParams(dp(30), dp(30), Gravity.CENTER)
             })
             if (i == 1) {
                 val agoraMs = System.currentTimeMillis()
                 val hojeQtd = historico().count { agoraMs - it.first < 24 * 60 * 60 * 1000L }
                 if (hojeQtd > 0) caixaIcone.addView(
-                    texto(hojeQtd.toString(), 10f, Color.parseColor("#102A2C"), true).apply {
+                    texto(hojeQtd.toString(), 10f, Color.parseColor("#141414"), true).apply {
                         gravity = Gravity.CENTER
                         background = GradientDrawable().apply {
                             setColor(ambar); cornerRadius = 999f
@@ -837,13 +764,11 @@ class MainActivity : Activity() {
         val heroi = cartao().apply {
             setPadding(dp(22), dp(20), dp(22), dp(18))
             background = GradientDrawable().apply {
-                setColor(Color.parseColor("#0B3336"))
-                cornerRadii = floatArrayOf(dp(30).toFloat(), dp(30).toFloat(),
-                    dp(18).toFloat(), dp(18).toFloat(), dp(18).toFloat(), dp(18).toFloat(),
-                    dp(18).toFloat(), dp(18).toFloat())
-                setStroke(dp(1), Color.parseColor("#17484B"))
+                setColor(Color.parseColor("#141414"))
+                cornerRadii = floatArrayOf(dp(4).toFloat(), dp(4).toFloat(), dp(4).toFloat(), dp(4).toFloat(), dp(4).toFloat(), dp(4).toFloat(), dp(4).toFloat(), dp(4).toFloat())
+                setStroke(dp(2), ambar)
             }
-            elevation = dp(4).toFloat()
+            elevation = 0f
         }
         fun seloAtual() = when {
             panico -> "BLOQUEIO TOTAL"
@@ -857,11 +782,11 @@ class MainActivity : Activity() {
         val colunaNumero = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
         }
-        val seloView = texto("●  ${seloAtual()}", 12f, Color.parseColor("#102A2C"), true).apply {
+        val seloView = texto("●  ${seloAtual()}", 12f, Color.parseColor("#141414"), true).apply {
             letterSpacing = 0.14f
             background = GradientDrawable().apply {
                 setColor(if (panico) Color.parseColor("#FFB4A6") else ambar)
-                cornerRadius = dp(7).toFloat()
+                cornerRadius = dp(4).toFloat()
             }
             setPadding(dp(10), dp(6), dp(10), dp(6))
             layoutParams = LinearLayout.LayoutParams(-2, -2)
@@ -883,7 +808,7 @@ class MainActivity : Activity() {
                     }.start()
         }
         colunaNumero.addView(texto("chamadas barradas hoje", 15f,
-            Color.parseColor("#CDE8DD")))
+            Color.parseColor("#E8E2D2")))
         seloView.isClickable = true
         seloView.contentDescription = "Estado da portaria. Toque para ouvir o porteiro."
         seloView.setOnClickListener {
@@ -928,9 +853,9 @@ class MainActivity : Activity() {
         heroi.addView(topoHeroi)
         // balão de fala do porteiro: ensina os gestos e reage ao toque
         val fala = texto("Arraste a cancela com o dedo. Toque em mim também.",
-            14f, Color.parseColor("#102A2C"), true).apply {
+            14f, Color.parseColor("#141414"), true).apply {
             background = GradientDrawable().apply {
-                setColor(Color.parseColor("#F7F4EE")); cornerRadius = dp(12).toFloat()
+                setColor(ambar); cornerRadius = dp(4).toFloat()
             }
             setPadding(dp(13), dp(9), dp(13), dp(9))
             layoutParams = LinearLayout.LayoutParams(-2, -2)
@@ -980,10 +905,10 @@ class MainActivity : Activity() {
             hist.isEmpty() -> "Portaria tranquila. Quando o spam tentar, aparece aqui com o motivo."
             else -> "Tentativas barradas ficam registradas no histórico."
         }
-        val descricaoHeroi = texto(descricaoAtual(), 16f, Color.parseColor("#D9ECE3"))
+        val descricaoHeroi = texto(descricaoAtual(), 16f, Color.parseColor("#E8E2D2"))
             .apply { setPadding(0, dp(6), 0, dp(8)) }
         heroi.addView(descricaoHeroi)
-        heroi.addView(PicoteView(this, Color.argb(120, 205, 232, 221)))
+        heroi.addView(PicoteView(this, Color.argb(120, 245, 242, 234)))
         val nivelNome = when (p.getString("nivel", "equilibrado")) {
             "leve" -> "Leve"; "trancado" -> "Trancado"; else -> "Equilibrado"
         }
@@ -1000,7 +925,7 @@ class MainActivity : Activity() {
                 typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD)
             }
             coluna.addView(valorView)
-            coluna.addView(texto(rotulo, 12f, Color.parseColor("#A9CFC2")))
+            coluna.addView(texto(rotulo, 12f, Color.parseColor("#C9C2AC")))
             resumo.addView(coluna, LinearLayout.LayoutParams(0, -2, peso))
             return valorView
         }
@@ -1023,12 +948,12 @@ class MainActivity : Activity() {
             rotulos.add(letras[dia.get(Calendar.DAY_OF_WEEK) - 1])
         }
         heroi.addView(texto("ÚLTIMOS 7 DIAS · TOQUE NUMA BARRA", 11f,
-            Color.parseColor("#D9ECE3"), true).apply { letterSpacing = 0.18f })
+            Color.parseColor("#E8E2D2"), true).apply { letterSpacing = 0.18f })
         val semana = SemanaView(this, valores, rotulos)
         heroi.addView(semana)
         semana.post { semana.animar() }
         val legendaSemana = texto("Hoje: $hoje barrada${if (hoje == 1) "" else "s"}.",
-            13f, Color.parseColor("#CDE8DD"))
+            13f, Color.parseColor("#E8E2D2"))
         heroi.addView(legendaSemana)
         semana.aoTocarBarra = { indice, valor, rotulo ->
             feedback("tick")
@@ -1073,15 +998,13 @@ class MainActivity : Activity() {
         }
         fun fundoTile(ativo: Boolean) = GradientDrawable().apply {
             setColor(if (ativo) ativoBg else superficie)
-            cornerRadii = floatArrayOf(dp(22).toFloat(), dp(22).toFloat(),
-                dp(14).toFloat(), dp(14).toFloat(), dp(14).toFloat(), dp(14).toFloat(),
-                dp(14).toFloat(), dp(14).toFloat())
+            cornerRadii = floatArrayOf(dp(4).toFloat(), dp(4).toFloat(), dp(4).toFloat(), dp(4).toFloat(), dp(4).toFloat(), dp(4).toFloat(), dp(4).toFloat(), dp(4).toFloat())
             setStroke(if (ativo) dp(2) else dp(1), if (ativo) verde else borda)
         }
-        fun seloLigado() = texto("LIGADO", 10f, Color.parseColor("#102A2C"), true).apply {
+        fun seloLigado() = texto("LIGADO", 10f, Color.parseColor("#141414"), true).apply {
             letterSpacing = 0.12f
             background = GradientDrawable().apply {
-                setColor(ambar); cornerRadius = dp(6).toFloat()
+                setColor(ambar); cornerRadius = dp(4).toFloat()
             }
             setPadding(dp(7), dp(4), dp(7), dp(4))
         }
@@ -1091,7 +1014,7 @@ class MainActivity : Activity() {
                 orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(15), dp(16), dp(16))
                 minimumHeight = dp(132)
                 background = fundoTile(ativo)
-                elevation = dp(1).toFloat()
+                elevation = 0f
                 isClickable = true; isFocusable = true
                 contentDescription = "$titulo. $subtitulo"
                 pressionavel(this)
@@ -1166,15 +1089,16 @@ class MainActivity : Activity() {
             val seloNovo = "●  ${seloAtual()}"
             if (seloView.text != seloNovo) {
                 seloView.text = seloNovo
-                seloView.animate().scaleX(1.22f).scaleY(1.22f).setDuration(140)
+                seloView.rotation = -5f
+                seloView.animate().scaleX(1.3f).scaleY(1.3f).rotation(2f).setDuration(150)
                     .withEndAction {
-                        seloView.animate().scaleX(1f).scaleY(1f).setDuration(380)
+                        seloView.animate().scaleX(1f).scaleY(1f).rotation(-1.5f).setDuration(360)
                             .setInterpolator(OvershootInterpolator(3f)).start()
                     }.start()
             }
             seloView.background = GradientDrawable().apply {
                 setColor(if (panico) Color.parseColor("#FFB4A6") else ambar)
-                cornerRadius = dp(7).toFloat()
+                cornerRadius = dp(4).toFloat()
             }
             mascote.pose = poseAtual()
             val descricaoNova = descricaoAtual()
@@ -1231,7 +1155,7 @@ class MainActivity : Activity() {
         tileFoco = tile("foco", "Modo foco",
             if (emFoco) restante(p.getLong("foco_ate", 0L)) + " · toque p/ encerrar"
             else "1 hora, só contatos", emFoco,
-            Color.parseColor("#D9ECE3"), Color.parseColor("#084C3E")) {
+            Color.parseColor("#E8E2D2"), Color.parseColor("#084C3E")) {
             agora = System.currentTimeMillis()
             if (emFoco) {
                 p.edit().putLong("foco_ate", 0L).apply(); emFoco = false
@@ -1323,7 +1247,7 @@ class MainActivity : Activity() {
         }
         return when (m) {
             "oculto" -> "Oculto" to (Color.parseColor("#FBEBC2") to Color.parseColor("#7A5600"))
-            "prefixo" -> "Prefixo de spam" to (Color.parseColor("#D9ECE3") to Color.parseColor("#084C3E"))
+            "prefixo" -> "Prefixo de spam" to (Color.parseColor("#E8E2D2") to Color.parseColor("#084C3E"))
             "so_contatos" -> "Fora dos contatos" to (Color.parseColor("#DCE8EC") to Color.parseColor("#0E2A2E"))
             "insistente" -> "Insistente" to (Color.parseColor("#F8E3DF") to Color.parseColor("#B93425"))
             "panico" -> "Pânico" to (Color.parseColor("#F8E3DF") to Color.parseColor("#B93425"))
@@ -1357,10 +1281,8 @@ class MainActivity : Activity() {
                 .eachCount().maxByOrNull { it.value }
             val resumo = cartao().apply {
                 background = GradientDrawable().apply {
-                    setColor(Color.parseColor("#0B3336"))
-                    cornerRadii = floatArrayOf(dp(26).toFloat(), dp(26).toFloat(),
-                        dp(16).toFloat(), dp(16).toFloat(), dp(16).toFloat(), dp(16).toFloat(),
-                        dp(16).toFloat(), dp(16).toFloat())
+                    setColor(Color.parseColor("#141414"))
+                    cornerRadii = floatArrayOf(dp(4).toFloat(), dp(4).toFloat(), dp(4).toFloat(), dp(4).toFloat(), dp(4).toFloat(), dp(4).toFloat(), dp(4).toFloat(), dp(4).toFloat())
                 }
             }
             val tituloResumo = texto("0 hoje · ${hist.size} no total", 24f, Color.WHITE, true)
@@ -1379,7 +1301,7 @@ class MainActivity : Activity() {
                 if (motivoTopo != null)
                     "Motivo mais comum: ${motivoTopo.key} (${motivoTopo.value}x). Toque numa chamada para permitir ou barrar sempre."
                 else "Toque numa chamada para permitir ou barrar sempre.",
-                15f, Color.parseColor("#CDE8DD")).apply { setPadding(0, dp(5), 0, 0) })
+                15f, Color.parseColor("#E8E2D2")).apply { setPadding(0, dp(5), 0, 0) })
             conteudo.addView(resumo)
 
             val talao = cartao().apply { setPadding(dp(20), dp(6), dp(20), dp(6)) }
@@ -1406,7 +1328,7 @@ class MainActivity : Activity() {
                 linha.addView(textos, LinearLayout.LayoutParams(0, -2, 1f))
                 val etiqueta = texto(rotulo, 12f, cores.second, true).apply {
                     background = GradientDrawable().apply {
-                        setColor(cores.first); cornerRadius = dp(8).toFloat()
+                        setColor(cores.first); cornerRadius = dp(4).toFloat()
                     }
                     setPadding(dp(10), dp(6), dp(10), dp(6))
                 }
@@ -1435,7 +1357,7 @@ class MainActivity : Activity() {
             setTextColor(tinta); setHintTextColor(secundario)
             setText(buscaListas); setSelection(text.length)
             background = GradientDrawable().apply {
-                setColor(superficie); cornerRadius = dp(15).toFloat(); setStroke(dp(1), borda)
+                setColor(superficie); cornerRadius = dp(4).toFloat(); setStroke(dp(1), borda)
             }
             minHeight = dp(56)
             contentDescription = "Buscar nas listas"
@@ -1444,7 +1366,7 @@ class MainActivity : Activity() {
         }
         busca.setOnFocusChangeListener { _, temFoco ->
             busca.background = GradientDrawable().apply {
-                setColor(superficie); cornerRadius = dp(15).toFloat()
+                setColor(superficie); cornerRadius = dp(4).toFloat()
                 setStroke(if (temFoco) dp(2) else dp(1), if (temFoco) verde else borda)
             }
             busca.animate().scaleX(if (temFoco) 1.015f else 1f)
@@ -1488,7 +1410,7 @@ class MainActivity : Activity() {
                 topoSecao.addView(texto(todos.size.toString(), 14f,
                     Color.parseColor("#102A2C"), true).apply {
                     background = GradientDrawable().apply {
-                        setColor(ambar); cornerRadius = dp(7).toFloat()
+                        setColor(ambar); cornerRadius = dp(4).toFloat()
                     }
                     setPadding(dp(9), dp(5), dp(9), dp(5))
                 })
@@ -1510,7 +1432,7 @@ class MainActivity : Activity() {
                         minHeight = dp(48); minWidth = dp(76)
                         contentDescription = "Remover $item de $titulo"
                         background = GradientDrawable().apply {
-                            setColor(Color.TRANSPARENT); cornerRadius = dp(10).toFloat()
+                            setColor(Color.TRANSPARENT); cornerRadius = dp(4).toFloat()
                             setStroke(dp(1), vermelho)
                         }
                         setPadding(dp(12), dp(10), dp(12), dp(10))
@@ -1532,7 +1454,7 @@ class MainActivity : Activity() {
                     setTextColor(tinta); setHintTextColor(secundario)
                     inputType = android.text.InputType.TYPE_CLASS_PHONE
                     background = GradientDrawable().apply {
-                        setColor(superficie2); cornerRadius = dp(13).toFloat()
+                        setColor(superficie2); cornerRadius = dp(4).toFloat()
                         setStroke(dp(1), borda)
                     }
                     minHeight = dp(54)
@@ -1555,7 +1477,7 @@ class MainActivity : Activity() {
             secao("Barrados", "Estes números nunca tocam.", "numeros", emptySet(),
                 "barrados", Color.parseColor("#F8E3DF"), Color.parseColor("#B93425"))
             secao("VIP", "Passam sempre, mesmo no modo foco e à noite.", "vip", emptySet(),
-                "vip", Color.parseColor("#D9ECE3"), Color.parseColor("#084C3E"))
+                "vip", Color.parseColor("#E8E2D2"), Color.parseColor("#084C3E"))
             secao("Prefixos", "Todo número começando assim cai. 0800 e 0300 já vêm de fábrica.",
                 "prefixos", setOf("0800", "0300"),
                 "prefixos", Color.parseColor("#FBEBC2"), Color.parseColor("#7A5600"))
@@ -1629,9 +1551,7 @@ class MainActivity : Activity() {
         lateinit var descricaoNivel: TextView
         fun fundoNivel(selecionado: Boolean) = GradientDrawable().apply {
             setColor(if (selecionado) ativoBg else superficie)
-            cornerRadii = floatArrayOf(dp(22).toFloat(), dp(22).toFloat(),
-                dp(14).toFloat(), dp(14).toFloat(), dp(14).toFloat(), dp(14).toFloat(),
-                dp(14).toFloat(), dp(14).toFloat())
+            cornerRadii = floatArrayOf(dp(4).toFloat(), dp(4).toFloat(), dp(4).toFloat(), dp(4).toFloat(), dp(4).toFloat(), dp(4).toFloat(), dp(4).toFloat(), dp(4).toFloat())
             setStroke(if (selecionado) dp(2) else dp(1),
                 if (selecionado) verde else borda)
         }
@@ -1691,7 +1611,7 @@ class MainActivity : Activity() {
                     Color.parseColor("#7A5600"))
                 "trancado" -> Triple("trancado", Color.parseColor("#F8E3DF"),
                     Color.parseColor("#B93425"))
-                else -> Triple("equilibrado", Color.parseColor("#D9ECE3"),
+                else -> Triple("equilibrado", Color.parseColor("#E8E2D2"),
                     Color.parseColor("#084C3E"))
             }
             caixa.addView(IconeView(this, iconeNivel, fundoNivel, corNivel, 44))
@@ -1743,7 +1663,7 @@ class MainActivity : Activity() {
                 thumbTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
                 setOnCheckedChangeListener { _, v ->
                     if (atualizandoInterruptores) return@setOnCheckedChangeListener
-                    // ao desligar sons/vibracao, o feedback toca antes de gravar;
+                    // ao desligar a vibracao, o feedback vibra antes de gravar;
                     // ao ligar, grava antes pra ja responder no gesto
                     if (v) { p.edit().putBoolean(chave, true).apply(); feedback("tick") }
                     else { feedback("tick"); p.edit().putBoolean(chave, false).apply() }
@@ -1775,7 +1695,7 @@ class MainActivity : Activity() {
         regra("Só contatos podem me ligar",
             "Quem não está na agenda cai direto, sem tocar. Cuidado: entregador e banco também caem.",
             "so_contatos", false, "contatos",
-            Color.parseColor("#D9ECE3"), Color.parseColor("#084C3E"))
+            Color.parseColor("#E8E2D2"), Color.parseColor("#084C3E"))
         regra("Bloquear números ocultos",
             "Ligação sem número não toca. Quem se esconde, não entra.", "ocultos", true,
             "oculto", Color.parseColor("#E6E1F2"), Color.parseColor("#5B4A8A"))
@@ -1791,9 +1711,6 @@ class MainActivity : Activity() {
             "panico", false, "panico",
             Color.parseColor("#F8E3DF"), Color.parseColor("#B93425"))
         grupo("Guarita")
-        regra("Sons da portaria", "Clique de cancela e carimbo nas ações, pelo volume de mídia.",
-            "sons", true, "som",
-            Color.parseColor("#F1EAD9"), Color.parseColor("#0E2A2E"))
         regra("Vibração", "Batida forte de confirmação ao tocar nas ações.",
             "vibracao", true, "vibracao",
             Color.parseColor("#F1EAD9"), Color.parseColor("#0E2A2E"))
@@ -1813,24 +1730,15 @@ class MainActivity : Activity() {
             }
         }
 
-        // teste direto de som e vibracao, com o estado real do aparelho
+        // teste direto de vibracao, sem som
         val cartaoTeste = cartao()
-        cartaoTeste.addView(texto("Testar som e vibração", 18f, tinta, true))
-        val audioTeste = getSystemService(AudioManager::class.java)
-        val volMidia = audioTeste?.getStreamVolume(AudioManager.STREAM_MUSIC) ?: 0
-        val volMax = audioTeste?.getStreamMaxVolume(AudioManager.STREAM_MUSIC) ?: 0
-        val modoAparelho = when (audioTeste?.ringerMode) {
-            AudioManager.RINGER_MODE_SILENT -> "silencioso"
-            AudioManager.RINGER_MODE_VIBRATE -> "vibra"
-            else -> "normal"
-        }
+        cartaoTeste.addView(texto("Testar vibração", 18f, tinta, true))
         cartaoTeste.addView(texto(
-            "Volume de mídia em $volMidia de $volMax, aparelho no modo $modoAparelho. " +
-            "O teste toca e vibra mesmo com os interruptores desligados.",
+            "As ações não fazem mais barulho, só vibram. O teste vibra mesmo " +
+            "com o interruptor desligado.",
             15f, secundario).apply { setPadding(0, dp(4), 0, dp(14)) })
-        cartaoTeste.addView(botao("Tocar e vibrar agora", verde, Color.WHITE) {
+        cartaoTeste.addView(botao("Vibrar agora", verde, Color.WHITE) {
             feedback("carimbo", forcar = true)
-            aviso("Se não ouviu, sobe o volume de mídia")
         }.apply { layoutParams = LinearLayout.LayoutParams(-1, -2) })
         conteudo.addView(cartaoTeste)
 
@@ -1841,10 +1749,10 @@ class MainActivity : Activity() {
             "Exporte suas regras e listas num arquivo e importe em outro aparelho. O histórico não vai junto.",
             15f, secundario).apply { setPadding(0, 0, 0, dp(12)) })
         val linhaBackup = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        linhaBackup.addView(botao("Exportar", verde, Color.WHITE) { tocarSom("tick"); exportarRegras() }
+        linhaBackup.addView(botao("Exportar", verde, Color.WHITE) { vibrar(); exportarRegras() }
             .apply { layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
                 .apply { rightMargin = dp(6) } })
-        linhaBackup.addView(botao("Importar", superficie, tinta) { tocarSom("tick"); importarRegras() }
+        linhaBackup.addView(botao("Importar", superficie, tinta) { vibrar(); importarRegras() }
             .apply { layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
                 .apply { leftMargin = dp(6) } })
         conteudo.addView(linhaBackup)
@@ -1862,8 +1770,7 @@ class MainActivity : Activity() {
             setPadding(dp(24), dp(14), dp(24), dp(24))
             background = GradientDrawable().apply {
                 setColor(superficie)
-                cornerRadii = floatArrayOf(dp(28).toFloat(), dp(28).toFloat(),
-                    dp(28).toFloat(), dp(28).toFloat(), 0f, 0f, 0f, 0f)
+                cornerRadii = floatArrayOf(dp(4).toFloat(), dp(4).toFloat(), dp(4).toFloat(), dp(4).toFloat(), dp(4).toFloat(), dp(4).toFloat(), dp(4).toFloat(), dp(4).toFloat())
             }
         }
         folha.addView(View(this).apply {
@@ -1905,7 +1812,7 @@ class MainActivity : Activity() {
                 dialogo.dismiss()
             })
         }
-        folha.addView(botao("Fechar", superficie, secundario) { tocarSom("tick"); dialogo.dismiss() })
+        folha.addView(botao("Fechar", superficie, secundario) { vibrar(); dialogo.dismiss() })
         var folhaY = 0f
         folha.setOnTouchListener { vista, evento ->
             when (evento.actionMasked) {
@@ -1941,7 +1848,7 @@ class MainActivity : Activity() {
         json.put("app", "porteiro-de-chamadas")
         json.put("versao_backup", 1)
         for (chave in listOf("ocultos", "so_contatos", "repetidas", "silencio_noite",
-            "panico", "sons", "vibracao", "tema_escuro")) {
+            "panico", "vibracao", "tema_escuro")) {
             if (p.contains(chave)) json.put(chave, p.getBoolean(chave, false))
         }
         json.put("nivel", p.getString("nivel", "equilibrado"))
@@ -1958,7 +1865,7 @@ class MainActivity : Activity() {
             if (json.optString("app") != "porteiro-de-chamadas") return false
             val e = prefs().edit()
             for (chave in listOf("ocultos", "so_contatos", "repetidas", "silencio_noite",
-                "panico", "sons", "vibracao", "tema_escuro")) {
+                "panico", "vibracao", "tema_escuro")) {
                 if (json.has(chave)) e.putBoolean(chave, json.optBoolean(chave))
             }
             if (json.has("nivel")) e.putString("nivel", json.optString("nivel", "equilibrado"))
@@ -2060,7 +1967,7 @@ class MainActivity : Activity() {
             val seloPasso = texto(numeroPasso, 15f, Color.parseColor("#102A2C"), true).apply {
                 gravity = Gravity.CENTER
                 background = GradientDrawable().apply {
-                    setColor(ambar); cornerRadius = dp(9).toFloat()
+                    setColor(ambar); cornerRadius = dp(4).toFloat()
                 }
                 layoutParams = LinearLayout.LayoutParams(dp(34), dp(34))
                     .apply { rightMargin = dp(12) }
@@ -2149,7 +2056,7 @@ class MainActivity : Activity() {
     private fun aviso(t: String) = Toast.makeText(this, t, Toast.LENGTH_SHORT).show()
 
     private fun atualizar() {
-        val versaoAtual = 22 // versao 2.2
+        val versaoAtual = 23 // versao 2.3
         val aviso = texto("Procurando atualização...", 14f, secundario)
         conteudo.addView(aviso)
         thread {
@@ -2210,7 +2117,7 @@ class MainActivity : Activity() {
                                 }
                             }
                         }
-                    } else aviso.text = "Você está na versão mais nova, 2.2."
+                    } else aviso.text = "Você está na versão mais nova, 2.3."
                 }
             } catch (e: Exception) {
                 runOnUiThread { aviso.text = "Sem conexão para procurar atualização." }

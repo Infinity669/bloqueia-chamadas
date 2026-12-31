@@ -44,3 +44,14 @@ botoes com labio inferior, resumo util em cada tela.
 Claro: fundo #F1EFE7, superficie #FFFEF9, tinta #102A2C,
 verde #0B6B57, ambar #E8A317. Escuro: fundo #0C1416,
 superficie #162124, tinta #F2EFE4. Contraste auditado >= 4,5:1.
+
+## Visual 2.3, placa de portaria
+Daniel achou a 2.2 com cara de IA e mandou remover o som.
+Referencia real: placa esmaltada e livro de ocorrencias de portaria.
+Asfalto #141414, osso #F5F2EA, amarelo sinalizacao #FFC400 como
+acento unico, verde so como estado. Cantos retos de 4dp, sem
+pastel arredondado, sem vagalume, sem sombra decorativa, heroi
+placa asfalto com moldura amarela, bilhete amarelo no lugar do
+balao, aba ativa amarela. Animacao pesquisada em apps premiados
+(Flighty interacao, Duolingo personagem): mola com antecipacao,
+carimbo fisico no selo, vibracao pareada ao gesto, sem som.

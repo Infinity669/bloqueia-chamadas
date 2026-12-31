@@ -144,6 +144,10 @@ class MascoteView(ctx: Context, poseInicial: String) : View(ctx) {
         animadorPulo = ValueAnimator.ofFloat(0f, 1f).apply {
             duration = 640; interpolator = DecelerateInterpolator()
             addUpdateListener { pulo = it.animatedValue as Float }
+            addListener(object : android.animation.AnimatorListenerAdapter() {
+                override fun onAnimationEnd(a: android.animation.Animator) { pulo = 0f }
+                override fun onAnimationCancel(a: android.animation.Animator) { pulo = 0f }
+            })
             start()
         }
         brilhos = 0f
@@ -192,9 +196,10 @@ class MascoteView(ctx: Context, poseInicial: String) : View(ctx) {
         c.drawOval(RectF(50f * u - sombra, 95f * u, 50f * u + sombra, 100f * u), p)
         c.save()
         // pulo do toque: sobe, estica no ar e achata ao pousar
-        val alturaPulo = sin(pulo * Math.PI).toFloat()
+        val alturaPulo = if (pulo < 0.16f) -sin(pulo / 0.16f * Math.PI / 2).toFloat() * 0.35f
+            else sin((pulo - 0.16f) / 0.84f * Math.PI).toFloat()
         c.translate(0f, -alturaPulo * 11f * u)
-        val squash = 1f + alturaPulo * 0.07f -
+        val squash = if (pulo <= 0f || pulo >= 1f) 1f else 1f + alturaPulo * 0.07f -
             (if (pulo > 0.82f) (pulo - 0.82f) / 0.18f * 0.10f else 0f)
         c.scale(2f - squash, squash, 50f * u, 98f * u)
         // cabecinha inclinando de leve, vivo
