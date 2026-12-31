@@ -121,14 +121,20 @@ class MainActivity : Activity() {
             System.currentTimeMillis() - t < 24 * 60 * 60 * 1000L
         }
         cabecalho("Porteiro", "Menos spam. Você decide quem passa.")
-        val heroi = cartao()
-        heroi.addView(texto("DE PLANTÃO", 13f, verde, true).apply { letterSpacing = 0.2f })
-        val numero = texto("0", 76f, tinta, true); heroi.addView(numero)
-        heroi.addView(texto("barradas hoje", 16f, secundario))
+        val heroi = cartao().apply {
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                intArrayOf(Color.parseColor("#0B3B3A"), verde)).apply { cornerRadius = 64f }
+            elevation = 18f
+        }
+        heroi.addView(texto("DE PLANTÃO", 13f, Color.parseColor("#FBEBC2"), true)
+            .apply { letterSpacing = 0.2f })
+        val numero = texto("0", 84f, Color.WHITE, true); heroi.addView(numero)
+        heroi.addView(texto("barradas hoje", 16f, Color.parseColor("#DDF0E9")))
         heroi.addView(texto(
             if (hist.isEmpty()) "Portaria tranquila. Quando o spam tentar, aparece aqui com o motivo."
             else "Tentativas barradas ficam registradas no histórico.",
-            16f, secundario).apply { setPadding(0, 14, 0, 0) })
+            16f, Color.parseColor("#DDF0E9")).apply { setPadding(0, 14, 0, 0) })
         conteudo.addView(heroi)
         if (hoje > 0) thread {
             for (n in 0..hoje) { runOnUiThread { numero.text = n.toString() }
@@ -241,7 +247,7 @@ class MainActivity : Activity() {
     private fun aviso(t: String) = Toast.makeText(this, t, Toast.LENGTH_SHORT).show()
 
     private fun atualizar() {
-        val versaoAtual = 6 // versao 0.6
+        val versaoAtual = 7 // versao 0.7
         val aviso = texto("Procurando atualização...", 14f, secundario)
         conteudo.addView(aviso)
         thread {
@@ -254,7 +260,7 @@ class MainActivity : Activity() {
                         aviso.text = "Nova versão disponível. Toque para atualizar."
                         aviso.setTextColor(verde)
                         aviso.setOnClickListener { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link))) }
-                    } else aviso.text = "Você está na versão mais nova, 0.6."
+                    } else aviso.text = "Você está na versão mais nova, 0.7."
                 }
             } catch (e: Exception) {
                 runOnUiThread { aviso.text = "Sem conexão para procurar atualização." }
