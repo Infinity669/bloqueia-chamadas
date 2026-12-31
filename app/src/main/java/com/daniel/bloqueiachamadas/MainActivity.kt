@@ -262,7 +262,8 @@ class MainActivity : Activity() {
     private var verdeEscuro = Color.parseColor("#0A5F4F")
     private var ativoBg = Color.parseColor("#DDF0E9")
     private val ambar = Color.parseColor("#E8A317")
-    private val vermelho = Color.parseColor("#C0392B")
+    private var vermelho = Color.parseColor("#C0392B")
+    private var bordaBotao = Color.parseColor("#8A7F63")
     private var secundario = Color.parseColor("#5C6B6A")
     private var borda = Color.parseColor("#E6E0D4")
     private var buscaListas = ""
@@ -282,7 +283,9 @@ class MainActivity : Activity() {
             fundo = Color.parseColor("#10181A")
             superficie = Color.parseColor("#182224")
             tinta = Color.parseColor("#F0EDE4")
-            verde = Color.parseColor("#14957B")
+            verde = Color.parseColor("#0E7C66") // branco em cima: 5,13:1 (era 3,74:1)
+            vermelho = Color.parseColor("#FF8A7A")
+            bordaBotao = Color.parseColor("#6E858C")
             verdeEscuro = Color.parseColor("#7FD8C0")
             ativoBg = Color.parseColor("#16453A")
             secundario = Color.parseColor("#A8B5B2")
@@ -364,6 +367,9 @@ class MainActivity : Activity() {
             typeface = Typeface.create("sans-serif", Typeface.BOLD)
             background = GradientDrawable().apply {
                 setColor(fundoCor); cornerRadius = dp(18).toFloat()
+                // botao secundario sobre cartao/folha da mesma cor sumia (1,00:1);
+                // contorno forte separa do fundo nos temas claro e escuro
+                if (fundoCor == superficie) setStroke(dp(1) + 1, bordaBotao)
             }
             setTextColor(corTexto); setPadding(0, dp(15), 0, dp(15))
             layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) }
@@ -556,7 +562,7 @@ class MainActivity : Activity() {
         linha1.addView(tile("foco", "Modo foco",
             if (emFoco) restante(p.getLong("foco_ate", 0L)) + " · toque p/ encerrar"
             else "1 hora, só contatos", emFoco,
-            Color.parseColor("#DDF0E9"), verdeEscuro) {
+            Color.parseColor("#DDF0E9"), Color.parseColor("#0A5F4F")) {
             if (emFoco) {
                 p.edit().putLong("foco_ate", 0L).apply(); aviso("Modo foco encerrado")
             } else {
@@ -572,7 +578,7 @@ class MainActivity : Activity() {
         val linha2 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         linha2.addView(tile("noite", "Silêncio à noite",
             if (noite) "ligado · 22h às 7h" else "22h às 7h, só contatos", noite,
-            Color.parseColor("#DCE8EC"), tinta) {
+            Color.parseColor("#DCE8EC"), Color.parseColor("#0E2A2E")) {
             p.edit().putBoolean("silencio_noite", !noite).apply(); tocarSom("tick")
             aviso(if (!noite) "Silêncio à noite ligado" else "Silêncio à noite desligado")
             mostrarAba(0)
@@ -580,7 +586,7 @@ class MainActivity : Activity() {
             .apply { rightMargin = dp(6); bottomMargin = dp(12) } })
         linha2.addView(tile("panico", "Pânico",
             if (panico) "ligado · toque p/ desligar" else "barra todo não-contato", panico,
-            Color.parseColor("#F8E3DF"), vermelho) {
+            Color.parseColor("#F8E3DF"), Color.parseColor("#C0392B")) {
             p.edit().putBoolean("panico", !panico).apply()
             tocarSom(if (!panico) "carimbo" else "tick"); vibrar(40)
             aviso(if (!panico) "Pânico ligado" else "Pânico desligado")
@@ -603,14 +609,14 @@ class MainActivity : Activity() {
         }
         return when (m) {
             "oculto" -> "Oculto" to (Color.parseColor("#FBEBC2") to Color.parseColor("#7A5600"))
-            "prefixo" -> "Prefixo de spam" to (Color.parseColor("#DDF0E9") to verdeEscuro)
-            "so_contatos" -> "Fora dos contatos" to (Color.parseColor("#DCE8EC") to tinta)
-            "insistente" -> "Insistente" to (Color.parseColor("#F8E3DF") to vermelho)
-            "panico" -> "Pânico" to (Color.parseColor("#F8E3DF") to vermelho)
-            "foco" -> "Modo foco" to (Color.parseColor("#DCE8EC") to tinta)
-            "noite" -> "Silêncio à noite" to (Color.parseColor("#DCE8EC") to tinta)
-            "lista" -> "Lista de barrados" to (Color.parseColor("#F8E3DF") to vermelho)
-            else -> "Barrado" to (Color.parseColor("#F1EAD9") to tinta)
+            "prefixo" -> "Prefixo de spam" to (Color.parseColor("#DDF0E9") to Color.parseColor("#0A5F4F"))
+            "so_contatos" -> "Fora dos contatos" to (Color.parseColor("#DCE8EC") to Color.parseColor("#0E2A2E"))
+            "insistente" -> "Insistente" to (Color.parseColor("#F8E3DF") to Color.parseColor("#C0392B"))
+            "panico" -> "Pânico" to (Color.parseColor("#F8E3DF") to Color.parseColor("#C0392B"))
+            "foco" -> "Modo foco" to (Color.parseColor("#DCE8EC") to Color.parseColor("#0E2A2E"))
+            "noite" -> "Silêncio à noite" to (Color.parseColor("#DCE8EC") to Color.parseColor("#0E2A2E"))
+            "lista" -> "Lista de barrados" to (Color.parseColor("#F8E3DF") to Color.parseColor("#C0392B"))
+            else -> "Barrado" to (Color.parseColor("#F1EAD9") to Color.parseColor("#0E2A2E"))
         }
     }
 
@@ -793,7 +799,8 @@ class MainActivity : Activity() {
                 }
             }
             caixa.addView(texto(when (chave) { "leve" -> "╱"; "trancado" -> "▬"; else -> "╲" },
-                22f, if (selecionado) verdeEscuro else ambar, true))
+                22f, if (selecionado) verdeEscuro
+                     else if (escuro) ambar else Color.parseColor("#9A6B00"), true))
             caixa.addView(texto(nome, 16f, tinta, true))
             if (chave == "equilibrado") caixa.addView(
                 texto("recomendado", 12f, verdeEscuro, true))
@@ -823,7 +830,11 @@ class MainActivity : Activity() {
             linha.addView(textos, LinearLayout.LayoutParams(0, -2, 1f))
             linha.addView(Switch(this).apply {
                 isChecked = p.getBoolean(chave, padrao)
-                trackTintList = android.content.res.ColorStateList.valueOf(verde)
+                trackTintList = android.content.res.ColorStateList(
+                    arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
+                    intArrayOf(verde,
+                        if (escuro) Color.parseColor("#54686C")
+                        else Color.parseColor("#9AA8A3")))
                 thumbTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
                 setOnCheckedChangeListener { _, v ->
                     p.edit().putBoolean(chave, v).apply(); tocarSom("tick"); vibrar()
@@ -834,7 +845,7 @@ class MainActivity : Activity() {
         regra("Só contatos podem me ligar",
             "Quem não está na agenda cai direto, sem tocar. Cuidado: entregador e banco também caem.",
             "so_contatos", false, "contatos",
-            Color.parseColor("#DDF0E9"), verdeEscuro)
+            Color.parseColor("#DDF0E9"), Color.parseColor("#0A5F4F"))
         regra("Bloquear números ocultos",
             "Ligação sem número não toca. Quem se esconde, não entra.", "ocultos", true,
             "oculto", Color.parseColor("#E6E1F2"), Color.parseColor("#5B4A8A"))
@@ -844,16 +855,16 @@ class MainActivity : Activity() {
             Color.parseColor("#FBEBC2"), Color.parseColor("#9A6B00"))
         regra("Silêncio à noite", "Das 22h às 7h só contatos e VIP passam.",
             "silencio_noite", false, "noite",
-            Color.parseColor("#DCE8EC"), tinta)
+            Color.parseColor("#DCE8EC"), Color.parseColor("#0E2A2E"))
         regra("Botão de pânico", "Barra todo mundo que não é contato, até você desligar.",
             "panico", false, "panico",
-            Color.parseColor("#F8E3DF"), vermelho)
+            Color.parseColor("#F8E3DF"), Color.parseColor("#C0392B"))
         regra("Sons da portaria", "Clique de cancela e carimbo nas ações. Respeita o silencioso.",
             "sons", true, "som",
-            Color.parseColor("#F1EAD9"), tinta)
+            Color.parseColor("#F1EAD9"), Color.parseColor("#0E2A2E"))
         regra("Vibração", "Toque curto de confirmação ao ligar e desligar regras.",
             "vibracao", true, "vibracao",
-            Color.parseColor("#F1EAD9"), tinta)
+            Color.parseColor("#F1EAD9"), Color.parseColor("#0E2A2E"))
         regra("Modo escuro", "Guarita à noite: fundo escuro, mesmo verde de plantão.",
             "tema_escuro", escuro, "noite",
             Color.parseColor("#DCE8EC"), Color.parseColor("#0E2A2E"))
@@ -1071,17 +1082,35 @@ class MainActivity : Activity() {
         val passo2 = passo("2", "Escolher o nível",
             "Equilibrado barra ocultos, prefixos de spam e insistentes. Dá pra mudar depois em Regras.")
         val linhaNiveis = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val botoesNivel = mutableListOf<Pair<String, Button>>()
+        fun estilizarNivel() {
+            val atual = prefs().getString("nivel", "equilibrado")
+            botoesNivel.forEach { (chave, b) ->
+                val sel = chave == atual
+                b.background = GradientDrawable().apply {
+                    setColor(if (sel) ativoBg else superficie)
+                    cornerRadius = dp(18).toFloat()
+                    setStroke(if (sel) dp(2) else dp(1) + 1,
+                        if (sel) verde else bordaBotao)
+                }
+                b.setTextColor(if (sel) verdeEscuro else tinta)
+            }
+        }
         listOf("leve" to "Leve", "equilibrado" to "Equilibrado", "trancado" to "Trancado")
             .forEachIndexed { idx, (chave, nome) ->
-                linhaNiveis.addView(botao(nome, superficie, tinta) {
+                val b = botao(nome, superficie, tinta) {
                     aplicarNivel(chave); tocarSom("tick"); aviso("Nível $nome escolhido")
+                    estilizarNivel()
                 }.apply {
                     layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply {
                         if (idx > 0) leftMargin = dp(5)
                         if (idx < 2) rightMargin = dp(5)
                     }
-                })
+                }
+                botoesNivel.add(chave to b)
+                linhaNiveis.addView(b)
             }
+        estilizarNivel()
         passo2.addView(linhaNiveis)
         val passo3 = passo("3", "Pronto",
             "Contatos sempre passam. Quem for barrado aparece no histórico, com o motivo, e você recebe notificação.")
@@ -1116,7 +1145,7 @@ class MainActivity : Activity() {
     private fun aviso(t: String) = Toast.makeText(this, t, Toast.LENGTH_SHORT).show()
 
     private fun atualizar() {
-        val versaoAtual = 15 // versao 1.5
+        val versaoAtual = 16 // versao 1.6
         val aviso = texto("Procurando atualização...", 14f, secundario)
         conteudo.addView(aviso)
         thread {
@@ -1124,7 +1153,7 @@ class MainActivity : Activity() {
                 val conexao = URL(
                     "https://api.github.com/repos/Infinity669/bloqueia-chamadas/releases/latest")
                     .openConnection().apply {
-                        setRequestProperty("User-Agent", "PorteiroDeChamadas/1.5")
+                        setRequestProperty("User-Agent", "PorteiroDeChamadas/1.6")
                         connectTimeout = 8000; readTimeout = 8000
                     }
                 val json = conexao.getInputStream().bufferedReader().readText()
@@ -1143,7 +1172,7 @@ class MainActivity : Activity() {
                                 try {
                                     val arquivo = java.io.File(cacheDir, "atualizacao.apk")
                                     val dl = URL(link).openConnection().apply {
-                                        setRequestProperty("User-Agent", "PorteiroDeChamadas/1.5")
+                                        setRequestProperty("User-Agent", "PorteiroDeChamadas/1.6")
                                     }
                                     dl.getInputStream().use { entrada ->
                                         arquivo.outputStream().use { entrada.copyTo(it) }
@@ -1177,7 +1206,7 @@ class MainActivity : Activity() {
                                 }
                             }
                         }
-                    } else aviso.text = "Você está na versão mais nova, 1.5."
+                    } else aviso.text = "Você está na versão mais nova, 1.6."
                 }
             } catch (e: Exception) {
                 runOnUiThread { aviso.text = "Sem conexão para procurar atualização." }
