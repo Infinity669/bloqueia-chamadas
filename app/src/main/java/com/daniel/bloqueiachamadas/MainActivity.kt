@@ -216,6 +216,8 @@ class MainActivity : Activity() {
             linha.addView(textos, LinearLayout.LayoutParams(0, -2, 1f))
             linha.addView(Switch(this).apply {
                 isChecked = p.getBoolean(chave, padrao)
+                trackTintList = android.content.res.ColorStateList.valueOf(verde)
+                thumbTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
                 setOnCheckedChangeListener { _, v -> p.edit().putBoolean(chave, v).apply() }
             })
             c.addView(linha); conteudo.addView(c)
@@ -247,7 +249,7 @@ class MainActivity : Activity() {
     private fun aviso(t: String) = Toast.makeText(this, t, Toast.LENGTH_SHORT).show()
 
     private fun atualizar() {
-        val versaoAtual = 7 // versao 0.7
+        val versaoAtual = 8 // versao 0.8
         val aviso = texto("Procurando atualização...", 14f, secundario)
         conteudo.addView(aviso)
         thread {
@@ -260,7 +262,7 @@ class MainActivity : Activity() {
                         aviso.text = "Nova versão disponível. Toque para atualizar."
                         aviso.setTextColor(verde)
                         aviso.setOnClickListener { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link))) }
-                    } else aviso.text = "Você está na versão mais nova, 0.7."
+                    } else aviso.text = "Você está na versão mais nova, 0.8."
                 }
             } catch (e: Exception) {
                 runOnUiThread { aviso.text = "Sem conexão para procurar atualização." }
