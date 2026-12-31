@@ -36,7 +36,9 @@ class BloqueioService : CallScreeningService() {
         if (limpo.isNotEmpty() && !ehContato)
             prefs.edit().putInt("tentativas_$limpo", tentativas).apply()
         val insistente = tentativas >= 9
-        val bloqueado = !vip && !segundaVez && ((bloquearOcultos && limpo.isEmpty()) ||
+        val liberadoAte = prefs.getLong("liberado_ate", 0L)
+        val porteiraAberta = agora < liberadoAte
+        val bloqueado = !porteiraAberta && !vip && !segundaVez && ((bloquearOcultos && limpo.isEmpty()) ||
             prefixoBarrado || (emFoco && !ehContato) || (noite && !ehContato) ||
             (panico && !ehContato) || insistente ||
             (soContatos && !ehContato) ||
