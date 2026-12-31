@@ -9,7 +9,7 @@ import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.view.View
-import android.view.animation.DecelerateInterpolator
+import android.view.animation.LinearInterpolator
 import kotlin.math.sin
 
 /**
@@ -33,14 +33,22 @@ class MascoteView(ctx: Context, private val pose: String) : View(ctx) {
     var fase = 0f
         set(v) { field = v; invalidate() }
 
+    private var animador: ValueAnimator? = null
+
     fun animar() {
-        ValueAnimator.ofFloat(0f, (Math.PI * 2).toFloat()).apply {
-            duration = 2600
+        animador?.cancel()
+        animador = ValueAnimator.ofFloat(0f, (Math.PI * 2).toFloat()).apply {
+            duration = 2400
             repeatCount = ValueAnimator.INFINITE
-            interpolator = DecelerateInterpolator()
+            interpolator = LinearInterpolator()
             addUpdateListener { fase = it.animatedValue as Float }
             start()
         }
+    }
+
+    override fun onDetachedFromWindow() {
+        animador?.cancel()
+        super.onDetachedFromWindow()
     }
 
     override fun onMeasure(w: Int, h: Int) {
@@ -53,7 +61,14 @@ class MascoteView(ctx: Context, private val pose: String) : View(ctx) {
     override fun onDraw(c: Canvas) {
         val u = width / 100f // unidade: grade 100x100
         val balanco = sin(fase.toDouble()).toFloat() * 1.6f * u
+        // sombra no chao respirando junto
+        p.style = Paint.Style.FILL
+        p.color = Color.argb(46, 8, 40, 38)
+        val sombra = 30f * u - balanco * 0.9f
+        c.drawOval(RectF(50f * u - sombra, 95f * u, 50f * u + sombra, 100f * u), p)
         c.save()
+        // cabecinha inclinando de leve, vivo
+        c.rotate(sin(fase.toDouble()).toFloat() * 1.6f, 50f * u, 62f * u)
         if (pose == "dormindo") c.rotate(-4f, 50f * u, 55f * u)
         c.translate(0f, balanco * 0.35f)
 
@@ -141,9 +156,16 @@ class MascoteView(ctx: Context, private val pose: String) : View(ctx) {
                 c.drawLine(63f * u, 34f * u, 54f * u, 36.5f * u, p)
             }
             else -> {
-                p.style = Paint.Style.FILL
-                c.drawCircle(42f * u, 41f * u, 2.6f * u, p)
-                c.drawCircle(58f * u, 41f * u, 2.6f * u, p)
+                val piscando = (fase % (Math.PI * 2).toFloat()) > 5.85f
+                if (piscando) {
+                    p.style = Paint.Style.STROKE; p.strokeWidth = 2.6f * u
+                    c.drawLine(38.5f * u, 41f * u, 45.5f * u, 41f * u, p)
+                    c.drawLine(54.5f * u, 41f * u, 61.5f * u, 41f * u, p)
+                } else {
+                    p.style = Paint.Style.FILL
+                    c.drawCircle(42f * u, 41f * u, 2.6f * u, p)
+                    c.drawCircle(58f * u, 41f * u, 2.6f * u, p)
+                }
                 p.style = Paint.Style.STROKE; p.strokeWidth = 2.6f * u
                 c.drawArc(RectF(43f * u, 44f * u, 57f * u, 54f * u), 25f, 130f, false, p)
                 // bochechas
@@ -157,13 +179,13 @@ class MascoteView(ctx: Context, private val pose: String) : View(ctx) {
         p.style = Paint.Style.STROKE; p.color = verdeEscuro; p.strokeWidth = 9f * u
         when (pose) {
             "plantao" -> { // mão levantada: pare
-                c.drawLine(66f * u, 68f * u, 82f * u, 46f * u + balanco, p)
+                c.drawLine(66f * u, 68f * u, 82f * u, 46f * u + balanco * 1.9f, p)
                 p.style = Paint.Style.FILL; p.color = pele
-                c.drawCircle(84f * u, 42f * u + balanco, 8f * u, p)
+                c.drawCircle(84f * u, 42f * u + balanco * 1.9f, 8f * u, p)
                 p.style = Paint.Style.STROKE; p.strokeWidth = 3.4f * u
                 for (dx in listOf(-5f, -1.7f, 1.7f, 5f)) {
-                    c.drawLine((84f + dx) * u, (37f * u) + balanco,
-                        (84f + dx * 1.25f) * u, (29f * u) + balanco, p)
+                    c.drawLine((84f + dx) * u, (37f * u) + balanco * 1.9f,
+                        (84f + dx * 1.25f) * u, (29f * u) + balanco * 1.9f, p)
                 }
             }
             "aberta" -> { // joinha

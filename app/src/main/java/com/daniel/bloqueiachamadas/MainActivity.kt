@@ -15,16 +15,21 @@ import android.graphics.DashPathEffect
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.LayerDrawable
 import android.media.AudioAttributes
+import android.media.AudioManager
 import android.media.SoundPool
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.VibrationEffect
 import android.os.Vibrator
+import android.os.VibratorManager
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.view.animation.DecelerateInterpolator
+import android.view.animation.LinearInterpolator
 import android.view.animation.OvershootInterpolator
 import android.widget.*
 import org.json.JSONArray
@@ -39,18 +44,41 @@ import kotlin.concurrent.thread
 class CancelaView(ctx: Context, anguloInicial: Float) : View(ctx) {
     var angulo = anguloInicial
         set(v) { field = v; invalidate() }
+    private var brilho = 0.35f
+        set(v) { field = v; invalidate() }
+    private var animadorBrilho: ValueAnimator? = null
+    private var animadorBraco: ValueAnimator? = null
     private val tinta = Paint(Paint.ANTI_ALIAS_FLAG)
     private val ambar = Color.parseColor("#E8A317")
     private val osso = Color.parseColor("#F7F4EE")
     private val petroleo = Color.parseColor("#0B3B3A")
 
     fun animarPara(alvo: Float) {
-        ValueAnimator.ofFloat(angulo, alvo).apply {
-            duration = 560
-            interpolator = OvershootInterpolator(1.4f)
+        animadorBraco?.cancel()
+        animadorBraco = ValueAnimator.ofFloat(angulo, alvo).apply {
+            duration = 760
+            interpolator = OvershootInterpolator(1.9f)
             addUpdateListener { angulo = it.animatedValue as Float }
             start()
         }
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        animadorBrilho?.cancel()
+        animadorBrilho = ValueAnimator.ofFloat(0.2f, 1f).apply {
+            duration = 900
+            repeatCount = ValueAnimator.INFINITE
+            repeatMode = ValueAnimator.REVERSE
+            interpolator = DecelerateInterpolator()
+            addUpdateListener { brilho = it.animatedValue as Float }
+            start()
+        }
+    }
+
+    override fun onDetachedFromWindow() {
+        animadorBrilho?.cancel(); animadorBraco?.cancel()
+        super.onDetachedFromWindow()
     }
 
     override fun onMeasure(w: Int, h: Int) {
@@ -74,6 +102,11 @@ class CancelaView(ctx: Context, anguloInicial: Float) : View(ctx) {
         tinta.color = ambar
         c.drawRoundRect(RectF(pivoX - 17f * dens, pivoY - 20f * dens,
             pivoX + 17f * dens, pivoY - 4f * dens), 5f * dens, 5f * dens, tinta)
+        // lampada de sinalizacao piscando no topo do poste
+        tinta.color = Color.argb((70 + 150 * brilho).toInt(), 232, 163, 23)
+        c.drawCircle(pivoX, pivoY - 27f * dens, (6f + 4f * brilho) * dens, tinta)
+        tinta.color = Color.argb((150 + 105 * brilho).toInt(), 255, 214, 110)
+        c.drawCircle(pivoX, pivoY - 27f * dens, 4.5f * dens, tinta)
         // apoio do outro lado
         val apoioX = width - 30f * dens
         tinta.color = petroleo
@@ -180,13 +213,16 @@ class SemanaView(ctx: Context, private val valores: IntArray,
         set(v) { field = v; invalidate() }
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
 
+    private var animador: ValueAnimator? = null
     fun animar() {
-        ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = 750; interpolator = DecelerateInterpolator()
+        animador?.cancel()
+        animador = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 1050; interpolator = DecelerateInterpolator()
             addUpdateListener { progresso = it.animatedValue as Float }
             start()
         }
     }
+    override fun onDetachedFromWindow() { animador?.cancel(); super.onDetachedFromWindow() }
 
     override fun onMeasure(w: Int, h: Int) {
         setMeasuredDimension(MeasureSpec.getSize(w),
@@ -203,14 +239,18 @@ class SemanaView(ctx: Context, private val valores: IntArray,
         for (i in 0 until 7) {
             val cx = passo * i + passo / 2
             val alturaTotal = (valores[i].toFloat() / maximo) * (areaBarra - 16f * dens)
-            val altura = (alturaTotal * progresso).coerceAtLeast(4f * dens)
+            // cada barra nasce um pouquinho depois da anterior, com mola no fim
+            val local = ((progresso * 1.45f - i * 0.07f).coerceIn(0f, 1f))
+            val mola = 1f + 0.12f * kotlin.math.sin(local * Math.PI).toFloat() * (1f - local)
+            val altura = (alturaTotal * local * mola).coerceAtLeast(4f * dens)
             p.style = Paint.Style.FILL
             p.color = if (i == 6) Color.parseColor("#E8A317")
                       else Color.argb(190, 221, 240, 233)
             c.drawRoundRect(RectF(cx - larguraBarra / 2, areaBarra - altura,
                 cx + larguraBarra / 2, areaBarra), 6f * dens, 6f * dens, p)
-            if (valores[i] > 0) {
-                p.color = Color.WHITE; p.textSize = 11f * dens
+            if (valores[i] > 0 && local > 0.55f) {
+                p.color = Color.argb(((local - 0.55f) / 0.45f * 255).toInt(), 255, 255, 255)
+                p.textSize = 11f * dens
                 p.typeface = Typeface.create("sans-serif", Typeface.BOLD)
                 c.drawText(valores[i].toString(), cx, areaBarra - altura - 5f * dens, p)
             }
@@ -242,6 +282,8 @@ class MainActivity : Activity() {
     private lateinit var barraAbas: LinearLayout
     private var sons: SoundPool? = null
     private val somIds = mutableMapOf<String, Int>()
+    private val sonsProntos = mutableSetOf<Int>()
+    private var somPendente: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -295,11 +337,24 @@ class MainActivity : Activity() {
 
     private fun prepararSons() {
         try {
-            val pool = SoundPool.Builder().setMaxStreams(3)
+            // USAGE_MEDIA de proposito: a versao anterior usava
+            // USAGE_ASSISTANCE_SONIFICATION, que cai no volume de acessibilidade
+            // e ficava mudo no aparelho. Media segue o volume de midia, e o
+            // silencioso e respeitado na mao em tocarSom().
+            val pool = SoundPool.Builder().setMaxStreams(4)
                 .setAudioAttributes(AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
                     .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
                 .build()
+            pool.setOnLoadCompleteListener { _, id, status ->
+                if (status == 0) {
+                    sonsProntos.add(id)
+                    val pendente = somPendente
+                    if (pendente != null && somIds[pendente] == id) {
+                        somPendente = null; tocarSom(pendente)
+                    }
+                }
+            }
             for (nome in listOf("tick", "cancela", "carimbo")) {
                 val id = resources.getIdentifier(nome, "raw", packageName)
                 if (id != 0) somIds[nome] = pool.load(this, id, 1)
@@ -310,15 +365,69 @@ class MainActivity : Activity() {
 
     private fun tocarSom(nome: String) {
         if (!prefs().getBoolean("sons", true)) return
-        somIds[nome]?.let { sons?.play(it, 0.5f, 0.5f, 1, 0, 1f) }
+        // respeita silencioso e modo vibracao do aparelho
+        val audio = getSystemService(AudioManager::class.java)
+        if (audio != null && audio.ringerMode != AudioManager.RINGER_MODE_NORMAL) return
+        val id = somIds[nome] ?: return
+        if (id !in sonsProntos) { somPendente = nome; return }
+        sons?.play(id, 1f, 1f, 1, 0, 1f)
     }
 
-    private fun vibrar(ms: Long = 18) {
+    /** Vibracao que da pra sentir: padrao com amplitude, nao o toque de 18ms
+     *  com amplitude padrao que passava despercebido. */
+    private fun vibrar(padrao: String = "tick") {
         if (!prefs().getBoolean("vibracao", true)) return
         try {
-            getSystemService(Vibrator::class.java)
-                ?.vibrate(VibrationEffect.createOneShot(ms, VibrationEffect.DEFAULT_AMPLITUDE))
+            val vibrador = if (Build.VERSION.SDK_INT >= 31) {
+                getSystemService(VibratorManager::class.java)?.defaultVibrator
+            } else {
+                @Suppress("DEPRECATION") getSystemService(Vibrator::class.java)
+            } ?: return
+            if (!vibrador.hasVibrator()) return
+            val efeito = when (padrao) {
+                "carimbo" -> VibrationEffect.createWaveform(
+                    longArrayOf(0, 45, 55, 70), intArrayOf(0, 200, 0, 255), -1)
+                "cancela" -> VibrationEffect.createWaveform(
+                    longArrayOf(0, 35, 45, 35, 45, 60),
+                    intArrayOf(0, 170, 0, 170, 0, 230), -1)
+                else -> VibrationEffect.createOneShot(38, 190)
+            }
+            vibrador.vibrate(efeito)
         } catch (e: Exception) { }
+    }
+
+    /** Som e vibracao juntos, no mesmo gesto. */
+    private fun feedback(nome: String = "tick") { tocarSom(nome); vibrar(nome) }
+
+    /** Toque com mola: afunda ao encostar o dedo e volta com overshoot. */
+    private fun pressionavel(v: View) {
+        v.setOnTouchListener { vista, evento ->
+            when (evento.actionMasked) {
+                MotionEvent.ACTION_DOWN -> vista.animate().scaleX(0.96f).scaleY(0.96f)
+                    .setDuration(90).setInterpolator(DecelerateInterpolator()).start()
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> vista.animate()
+                    .scaleX(1f).scaleY(1f).setDuration(320)
+                    .setInterpolator(OvershootInterpolator(2.6f)).start()
+            }
+            false
+        }
+    }
+
+    /** Entrada escalonada: cada bloco sobe e assenta com mola, um apos o outro. */
+    private fun animarEntrada(direcao: Int = 0) {
+        for (i in 0 until conteudo.childCount) {
+            val filho = conteudo.getChildAt(i)
+            filho.alpha = 0f
+            filho.translationY = dp(30).toFloat()
+            filho.translationX = (direcao * dp(22)).toFloat()
+            filho.scaleX = 0.98f; filho.scaleY = 0.98f
+            filho.animate().alpha(1f).translationY(0f).translationX(0f)
+                .scaleX(1f).scaleY(1f)
+                .setStartDelay((minOf(i, 11) * 52).toLong())
+                .setDuration(540)
+                .setInterpolator(OvershootInterpolator(1.15f))
+                .start()
+        }
     }
 
     private fun texto(t: String, tam: Float, cor: Int, negrito: Boolean = false) =
@@ -371,14 +480,8 @@ class MainActivity : Activity() {
             minHeight = dp(56)
             setTextColor(corTexto); setPadding(dp(12), dp(15), dp(12), dp(17))
             layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) }
-            setOnClickListener { v ->
-                v.animate().scaleX(0.97f).scaleY(0.97f).setDuration(90)
-                    .withEndAction {
-                        v.animate().scaleX(1f).scaleY(1f).setDuration(220)
-                            .setInterpolator(OvershootInterpolator(2f)).start()
-                    }.start()
-                vibrar(); acao()
-            }
+            pressionavel(this)
+            setOnClickListener { vibrar(); acao() }
         }
 
     private fun desenharAbas() {
@@ -403,7 +506,13 @@ class MainActivity : Activity() {
                     if (i > 0) leftMargin = dp(4)
                     if (i < 3) rightMargin = dp(4)
                 }
-                setOnClickListener { if (i != abaAtual) { tocarSom("tick"); mostrarAba(i) } }
+                setOnClickListener { if (i != abaAtual) { feedback("tick"); mostrarAba(i) } }
+            }
+            pressionavel(aba)
+            if (ativo) aba.post {
+                aba.scaleX = 0.92f; aba.scaleY = 0.92f
+                aba.animate().scaleX(1f).scaleY(1f).setDuration(380)
+                    .setInterpolator(OvershootInterpolator(2.8f)).start()
             }
             aba.addView(IconeView(this, icone, Color.TRANSPARENT, cor, 26))
             aba.addView(texto(nome, 13f, cor, ativo).apply {
@@ -414,11 +523,15 @@ class MainActivity : Activity() {
     }
 
     private fun mostrarAba(i: Int) {
+        val direcao = when {
+            i > abaAtual -> 1
+            i < abaAtual -> -1
+            else -> 0
+        }
         abaAtual = i; desenharAbas(); conteudo.removeAllViews()
-        conteudo.alpha = 0f; conteudo.translationY = dp(16).toFloat()
-        conteudo.animate().alpha(1f).translationY(0f).setDuration(380)
-            .setInterpolator(DecelerateInterpolator()).start()
+        conteudo.alpha = 1f; conteudo.translationY = 0f; conteudo.translationX = 0f
         when (i) { 0 -> abaPortaria(); 1 -> abaHistorico(); 2 -> abaListas(); else -> abaRegras() }
+        animarEntrada(direcao)
     }
 
     private fun cabecalho(titulo: String, subtitulo: String) {
@@ -497,6 +610,17 @@ class MainActivity : Activity() {
             setPadding(0, dp(4), 0, 0)
         }
         colunaNumero.addView(numero)
+        // selo de plantao respirando
+        (colunaNumero.getChildAt(0) as? View)?.let { seloView ->
+            seloView.post {
+                seloView.animate().scaleX(1.07f).scaleY(1.07f).setDuration(750)
+                    .setInterpolator(DecelerateInterpolator())
+                    .withEndAction {
+                        seloView.animate().scaleX(1f).scaleY(1f).setDuration(750)
+                            .setInterpolator(DecelerateInterpolator()).start()
+                    }.start()
+            }
+        }
         colunaNumero.addView(texto("chamadas barradas hoje", 15f,
             Color.parseColor("#CDE8DD")))
         topoHeroi.addView(colunaNumero, LinearLayout.LayoutParams(0, -2, 1f))
@@ -566,10 +690,15 @@ class MainActivity : Activity() {
         semana.post { semana.animar() }
         conteudo.addView(heroi)
 
-        if (hoje > 0) thread {
-            for (n in 0..hoje) { runOnUiThread { numero.text = n.toString() }
-                Thread.sleep((600L / hoje).coerceAtLeast(16)) }
-        }
+        if (hoje > 0) {
+            numero.post {
+                ValueAnimator.ofInt(0, hoje).apply {
+                    duration = 850; interpolator = DecelerateInterpolator()
+                    addUpdateListener { numero.text = (it.animatedValue as Int).toString() }
+                    start()
+                }
+            }
+        } else numero.text = "0"
 
         val ativa = protecaoAtiva()
         conteudo.addView(texto("Ações da guarita", 19f, tinta, true)
@@ -582,7 +711,7 @@ class MainActivity : Activity() {
             if (ativa) "Proteção ativa · verificar" else "Ativar proteção",
             if (ativa) superficie else verde,
             if (ativa) verdeEscuro else Color.WHITE) {
-            tocarSom("carimbo"); ativarProtecao()
+            feedback("carimbo"); ativarProtecao()
         })
 
         // tiles de ação rápida 2x2
@@ -601,14 +730,8 @@ class MainActivity : Activity() {
                 elevation = dp(1).toFloat()
                 isClickable = true; isFocusable = true
                 contentDescription = "$titulo. $subtitulo"
-                setOnClickListener { v ->
-                    v.animate().scaleX(0.97f).scaleY(0.97f).setDuration(90)
-                        .withEndAction {
-                            v.animate().scaleX(1f).scaleY(1f).setDuration(220)
-                                .setInterpolator(OvershootInterpolator(2f)).start()
-                        }.start()
-                    vibrar(); acao()
-                }
+                pressionavel(this)
+                setOnClickListener { acao() }
             }
             val topoTile = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
@@ -640,10 +763,10 @@ class MainActivity : Activity() {
             Color.parseColor("#FBEBC2"), Color.parseColor("#7A5600")) {
             if (porteiraAberta) {
                 p.edit().putLong("liberado_ate", 0L).apply()
-                tocarSom("cancela"); aviso("Porteira fechada")
+                feedback("cancela"); aviso("Porteira fechada")
             } else {
                 p.edit().putLong("liberado_ate", agora + 10 * 60 * 1000L).apply()
-                tocarSom("cancela"); aviso("Porteira aberta por 10 minutos")
+                feedback("cancela"); aviso("Porteira aberta por 10 minutos")
             }
             mostrarAba(0)
         }.apply { layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
@@ -653,10 +776,10 @@ class MainActivity : Activity() {
             else "1 hora, só contatos", emFoco,
             Color.parseColor("#D9ECE3"), Color.parseColor("#084C3E")) {
             if (emFoco) {
-                p.edit().putLong("foco_ate", 0L).apply(); aviso("Modo foco encerrado")
+                p.edit().putLong("foco_ate", 0L).apply(); feedback("tick"); aviso("Modo foco encerrado")
             } else {
                 p.edit().putLong("foco_ate", agora + 60 * 60 * 1000L).apply()
-                tocarSom("tick"); aviso("Modo foco ligado por 1 hora")
+                feedback("tick"); aviso("Modo foco ligado por 1 hora")
             }
             mostrarAba(0)
         }.apply { layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
@@ -668,7 +791,7 @@ class MainActivity : Activity() {
         linha2.addView(tile("noite", "Silêncio à noite",
             if (noite) "ligado · 22h às 7h" else "22h às 7h, só contatos", noite,
             Color.parseColor("#DCE8EC"), Color.parseColor("#0E2A2E")) {
-            p.edit().putBoolean("silencio_noite", !noite).apply(); tocarSom("tick")
+            p.edit().putBoolean("silencio_noite", !noite).apply(); feedback("tick")
             aviso(if (!noite) "Silêncio à noite ligado" else "Silêncio à noite desligado")
             mostrarAba(0)
         }.apply { layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
@@ -677,7 +800,7 @@ class MainActivity : Activity() {
             if (panico) "ligado · toque p/ desligar" else "barra todo não-contato", panico,
             Color.parseColor("#F8E3DF"), Color.parseColor("#B93425")) {
             p.edit().putBoolean("panico", !panico).apply()
-            tocarSom(if (!panico) "carimbo" else "tick"); vibrar(40)
+            feedback(if (!panico) "carimbo" else "tick")
             aviso(if (!panico) "Pânico ligado" else "Pânico desligado")
             mostrarAba(0)
         }.apply { layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
@@ -754,7 +877,8 @@ class MainActivity : Activity() {
                     isClickable = true; isFocusable = true
                     contentDescription = "${numero.ifEmpty { "Número oculto" }}, motivo $rotulo. " +
                         "Toque para permitir ou barrar sempre."
-                    setOnClickListener { tocarSom("tick"); folhaHistorico(quando, numero, motivo) }
+                    pressionavel(this)
+                    setOnClickListener { feedback("tick"); folhaHistorico(quando, numero, motivo) }
                 }
                 val textos = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
                 textos.addView(texto(numero.ifEmpty { "Número oculto" }, 18f, tinta, true).apply {
@@ -843,10 +967,11 @@ class MainActivity : Activity() {
                             setStroke(dp(1), vermelho)
                         }
                         setPadding(dp(12), dp(10), dp(12), dp(10))
+                        pressionavel(this)
                         setOnClickListener {
                             val novo = (p.getStringSet(chave, padrao) ?: padrao).toMutableSet()
                             novo.remove(item); p.edit().putStringSet(chave, novo).apply()
-                            tocarSom("tick"); aviso("Removido de $titulo"); desenharSecoes()
+                            feedback("tick"); aviso("Removido de $titulo"); desenharSecoes()
                         }
                     })
                     c.addView(linha)
@@ -870,7 +995,7 @@ class MainActivity : Activity() {
                     if (v.isNotEmpty()) {
                         val novo = (p.getStringSet(chave, padrao) ?: padrao).toMutableSet()
                         novo.add(v); p.edit().putStringSet(chave, novo).apply()
-                        tocarSom("tick"); aviso("Adicionado à lista"); desenharSecoes()
+                        feedback("carimbo"); aviso("Adicionado à lista"); desenharSecoes()
                     }
                 })
                 area.addView(c)
@@ -953,8 +1078,9 @@ class MainActivity : Activity() {
                 }
                 isClickable = true; isFocusable = true
                 contentDescription = "Nível $nome" + if (selecionado) ", selecionado" else ""
+                pressionavel(this)
                 setOnClickListener {
-                    aplicarNivel(chave); tocarSom("carimbo"); vibrar(30)
+                    aplicarNivel(chave); feedback("carimbo")
                     aviso("Nível $nome aplicado"); mostrarAba(3)
                 }
             }
@@ -1011,7 +1137,10 @@ class MainActivity : Activity() {
                         else Color.parseColor("#9AA8A3")))
                 thumbTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
                 setOnCheckedChangeListener { _, v ->
-                    p.edit().putBoolean(chave, v).apply(); tocarSom("tick"); vibrar()
+                    // ao desligar sons/vibracao, o feedback toca antes de gravar;
+                    // ao ligar, grava antes pra ja responder no gesto
+                    if (v) { p.edit().putBoolean(chave, true).apply(); feedback("tick") }
+                    else { feedback("tick"); p.edit().putBoolean(chave, false).apply() }
                 }
             })
             c.addView(linha); conteudo.addView(c)
@@ -1055,7 +1184,8 @@ class MainActivity : Activity() {
                 (c.getChildAt(0) as? LinearLayout)?.let { linha ->
                     (linha.getChildAt(2) as? Switch)?.setOnCheckedChangeListener { _, v ->
                         p.edit().putBoolean("tema_escuro", v).apply()
-                        tocarSom("tick"); vibrar(); recreate()
+                        feedback("tick")
+                        conteudo.postDelayed({ recreate() }, 190)
                     }
                 }
             }
@@ -1068,10 +1198,10 @@ class MainActivity : Activity() {
             "Exporte suas regras e listas num arquivo e importe em outro aparelho. O histórico não vai junto.",
             15f, secundario).apply { setPadding(0, 0, 0, dp(12)) })
         val linhaBackup = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        linhaBackup.addView(botao("Exportar", verde, Color.WHITE) { exportarRegras() }
+        linhaBackup.addView(botao("Exportar", verde, Color.WHITE) { tocarSom("tick"); exportarRegras() }
             .apply { layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
                 .apply { rightMargin = dp(6) } })
-        linhaBackup.addView(botao("Importar", superficie, tinta) { importarRegras() }
+        linhaBackup.addView(botao("Importar", superficie, tinta) { tocarSom("tick"); importarRegras() }
             .apply { layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
                 .apply { leftMargin = dp(6) } })
         conteudo.addView(linhaBackup)
@@ -1119,7 +1249,7 @@ class MainActivity : Activity() {
                 val barrados = (p.getStringSet("numeros", emptySet()) ?: emptySet()).toMutableSet()
                 barrados.remove(numero)
                 p.edit().putStringSet("vip", vip).putStringSet("numeros", barrados).apply()
-                tocarSom("carimbo"); aviso("$numero agora é VIP e passa sempre")
+                feedback("carimbo"); aviso("$numero agora é VIP e passa sempre")
                 dialogo.dismiss()
             })
             folha.addView(botao("Barrar sempre", superficie, vermelho) {
@@ -1128,11 +1258,11 @@ class MainActivity : Activity() {
                 val vip = (p.getStringSet("vip", emptySet()) ?: emptySet()).toMutableSet()
                 vip.remove(numero)
                 p.edit().putStringSet("numeros", barrados).putStringSet("vip", vip).apply()
-                tocarSom("cancela"); vibrar(30); aviso("$numero entrou na lista de barrados")
+                feedback("cancela"); aviso("$numero entrou na lista de barrados")
                 dialogo.dismiss()
             })
         }
-        folha.addView(botao("Fechar", superficie, secundario) { dialogo.dismiss() })
+        folha.addView(botao("Fechar", superficie, secundario) { tocarSom("tick"); dialogo.dismiss() })
         dialogo.setContentView(folha)
         dialogo.window?.apply {
             setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
@@ -1211,14 +1341,14 @@ class MainActivity : Activity() {
                     contentResolver.openOutputStream(uri)?.use {
                         it.write(regrasParaJson().toByteArray(Charsets.UTF_8))
                     }
-                    runOnUiThread { tocarSom("carimbo"); aviso("Regras exportadas") }
+                    runOnUiThread { feedback("carimbo"); aviso("Regras exportadas") }
                 } else if (requestCode == 42) {
                     val textoJson = contentResolver.openInputStream(uri)
                         ?.bufferedReader()?.readText() ?: ""
                     val ok = aplicarJsonRegras(textoJson)
                     runOnUiThread {
                         if (ok) {
-                            tocarSom("carimbo"); aviso("Regras importadas")
+                            feedback("carimbo"); aviso("Regras importadas")
                             WidgetPorteiro.atualizarTodos(this)
                             recreate()
                         } else aviso("Esse arquivo não é um backup do Porteiro")
@@ -1279,7 +1409,7 @@ class MainActivity : Activity() {
         val passo1 = passo("1", "Ativar a proteção",
             "O Android vai pedir permissão pra o Porteiro barrar chamadas. Sem isso, ele só olha.")
         passo1.addView(botao("Ativar proteção", verde, Color.WHITE) {
-            tocarSom("carimbo"); ativarProtecao()
+            feedback("carimbo"); ativarProtecao()
         })
         val passo2 = passo("2", "Escolher o nível",
             "Equilibrado barra ocultos, prefixos de spam e insistentes. Dá pra mudar depois em Regras.")
@@ -1296,7 +1426,7 @@ class MainActivity : Activity() {
         listOf("leve" to "Leve", "equilibrado" to "Equilibrado", "trancado" to "Trancado")
             .forEachIndexed { idx, (chave, nome) ->
                 val b = botao(nome, superficie, tinta) {
-                    aplicarNivel(chave); tocarSom("tick"); aviso("Nível $nome escolhido")
+                    aplicarNivel(chave); feedback("tick"); aviso("Nível $nome escolhido")
                     estilizarNivel()
                 }.apply {
                     layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply {
@@ -1313,7 +1443,7 @@ class MainActivity : Activity() {
             "Contatos sempre passam. Quem for barrado aparece no histórico, com o motivo, e você recebe notificação.")
         passo3.addView(botao("Começar", verde, Color.WHITE) {
             prefs().edit().putBoolean("onboarding_visto", true).apply()
-            tocarSom("carimbo"); vibrar(30)
+            feedback("carimbo")
             conteudo.gravity = Gravity.NO_GRAVITY
             barraAbas.visibility = View.VISIBLE
             mostrarAba(0)
@@ -1321,13 +1451,16 @@ class MainActivity : Activity() {
         conteudo.addView(texto("Agora não", 16f, secundario, true).apply {
             gravity = Gravity.CENTER; minHeight = dp(52)
             setPadding(0, dp(14), 0, dp(16))
+            pressionavel(this)
             setOnClickListener {
+                feedback("tick")
                 prefs().edit().putBoolean("onboarding_visto", true).apply()
                 conteudo.gravity = Gravity.NO_GRAVITY
                 barraAbas.visibility = View.VISIBLE
                 mostrarAba(0)
             }
         })
+        animarEntrada(0)
     }
 
     private fun ativarProtecao() {
@@ -1343,7 +1476,7 @@ class MainActivity : Activity() {
     private fun aviso(t: String) = Toast.makeText(this, t, Toast.LENGTH_SHORT).show()
 
     private fun atualizar() {
-        val versaoAtual = 18 // versao 1.8
+        val versaoAtual = 19 // versao 1.9
         val aviso = texto("Procurando atualização...", 14f, secundario)
         conteudo.addView(aviso)
         thread {
@@ -1351,7 +1484,7 @@ class MainActivity : Activity() {
                 val conexao = URL(
                     "https://api.github.com/repos/Infinity669/bloqueia-chamadas/releases/latest")
                     .openConnection().apply {
-                        setRequestProperty("User-Agent", "PorteiroDeChamadas/1.7")
+                        setRequestProperty("User-Agent", "PorteiroDeChamadas/1.9")
                         connectTimeout = 8000; readTimeout = 8000
                     }
                 val json = conexao.getInputStream().bufferedReader().readText()
@@ -1370,7 +1503,7 @@ class MainActivity : Activity() {
                                 try {
                                     val arquivo = java.io.File(cacheDir, "atualizacao.apk")
                                     val dl = URL(link).openConnection().apply {
-                                        setRequestProperty("User-Agent", "PorteiroDeChamadas/1.7")
+                                        setRequestProperty("User-Agent", "PorteiroDeChamadas/1.9")
                                     }
                                     dl.getInputStream().use { entrada ->
                                         arquivo.outputStream().use { entrada.copyTo(it) }
@@ -1404,7 +1537,7 @@ class MainActivity : Activity() {
                                 }
                             }
                         }
-                    } else aviso.text = "Você está na versão mais nova, 1.7."
+                    } else aviso.text = "Você está na versão mais nova, 1.9."
                 }
             } catch (e: Exception) {
                 runOnUiThread { aviso.text = "Sem conexão para procurar atualização." }
