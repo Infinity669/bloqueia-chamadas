@@ -54,7 +54,25 @@ class BloqueioService : CallScreeningService() {
             val historico = prefs.getStringSet("historico", mutableSetOf())?.toMutableSet() ?: mutableSetOf()
             historico.add("${System.currentTimeMillis()}|$numero")
             prefs.edit().putStringSet("historico", historico).apply()
+            notificar(numero)
         }
+    }
+
+    private fun notificar(numero: String) {
+        try {
+            val canal = "porteiro"
+            val nm = getSystemService(android.app.NotificationManager::class.java)
+            nm.createNotificationChannel(android.app.NotificationChannel(
+                canal, "Porteiro de Chamadas",
+                android.app.NotificationManager.IMPORTANCE_DEFAULT))
+            val n = android.app.Notification.Builder(this, canal)
+                .setSmallIcon(android.R.drawable.stat_sys_phone_call)
+                .setContentTitle("Chamada barrada")
+                .setContentText(if (numero.isEmpty()) "Número oculto não passou."
+                    else "$numero não passou pela portaria.")
+                .setAutoCancel(true).build()
+            nm.notify(System.currentTimeMillis().toInt(), n)
+        } catch (e: Exception) { }
     }
 
     private fun estaNosContatos(numero: String): Boolean {
