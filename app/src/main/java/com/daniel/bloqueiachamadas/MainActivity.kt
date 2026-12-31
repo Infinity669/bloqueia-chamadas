@@ -146,7 +146,7 @@ class MainActivity : Activity() {
             col.addView(texto((p.getOrNull(1) ?: "").uppercase(), 11f, vermelho, true))
         }
         col.addView(faixa())
-        val versaoAtual = 2
+        val versaoAtual = 3 // versao 0.3
         val aviso = texto("Procurando atualização...", 14f, osso)
         col.addView(aviso)
         thread {
