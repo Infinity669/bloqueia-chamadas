@@ -5,7 +5,9 @@ import android.content.Context
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.animation.ObjectAnimator
 import android.os.Bundle
+import android.view.animation.DecelerateInterpolator
 import android.view.Gravity
 import android.widget.*
 import android.app.Activity
@@ -143,5 +145,14 @@ class MainActivity : Activity() {
         col.addView(texto("Tudo fica no teu aparelho. Nenhum numero sai daqui.",
             13f, osso).apply { gravity = Gravity.START })
         setContentView(raiz)
+        col.alpha = 0f; col.translationY = 60f
+        col.animate().alpha(1f).translationY(0f).setDuration(650)
+            .setInterpolator(DecelerateInterpolator()).start()
+        ObjectAnimator.ofFloat(cartao, "scaleX", 0.96f, 1f).apply {
+            duration = 700; interpolator = DecelerateInterpolator(); start()
+        }
+        ObjectAnimator.ofFloat(cartao, "scaleY", 0.96f, 1f).apply {
+            duration = 700; interpolator = DecelerateInterpolator(); start()
+        }
     }
 }
