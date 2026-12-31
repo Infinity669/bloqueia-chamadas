@@ -38,11 +38,19 @@ class BloqueioService : CallScreeningService() {
         val insistente = tentativas >= 9
         val liberadoAte = prefs.getLong("liberado_ate", 0L)
         val porteiraAberta = agora < liberadoAte
-        val bloqueado = !porteiraAberta && !vip && !segundaVez && ((bloquearOcultos && limpo.isEmpty()) ||
-            prefixoBarrado || (emFoco && !ehContato) || (noite && !ehContato) ||
-            (panico && !ehContato) || insistente ||
-            (soContatos && !ehContato) ||
-            (!ehContato && lista.any { limpo.endsWith(it.filter { c -> c.isDigit() }) }))
+        val naLista = !ehContato && lista.any { limpo.endsWith(it.filter { c -> c.isDigit() }) }
+        val motivo = when {
+            bloquearOcultos && limpo.isEmpty() -> "oculto"
+            prefixoBarrado -> "prefixo"
+            panico && !ehContato -> "panico"
+            emFoco && !ehContato -> "foco"
+            noite && !ehContato -> "noite"
+            insistente -> "insistente"
+            soContatos && !ehContato -> "so_contatos"
+            naLista -> "lista"
+            else -> ""
+        }
+        val bloqueado = !porteiraAberta && !vip && !segundaVez && motivo.isNotEmpty()
         val resposta = CallResponse.Builder()
             .setDisallowCall(bloqueado)
             .setRejectCall(bloqueado)
@@ -52,13 +60,13 @@ class BloqueioService : CallScreeningService() {
         respondToCall(callDetails, resposta)
         if (bloqueado) {
             val historico = prefs.getStringSet("historico", mutableSetOf())?.toMutableSet() ?: mutableSetOf()
-            historico.add("${System.currentTimeMillis()}|$numero")
+            historico.add("${System.currentTimeMillis()}|$numero|$motivo")
             prefs.edit().putStringSet("historico", historico).apply()
-            notificar(numero)
+            notificar(numero, motivo)
         }
     }
 
-    private fun notificar(numero: String) {
+    private fun notificar(numero: String, motivo: String) {
         try {
             val canal = "porteiro"
             val nm = getSystemService(android.app.NotificationManager::class.java)
@@ -68,8 +76,12 @@ class BloqueioService : CallScreeningService() {
             val n = android.app.Notification.Builder(this, canal)
                 .setSmallIcon(android.R.drawable.stat_sys_phone_call)
                 .setContentTitle("Chamada barrada")
-                .setContentText(if (numero.isEmpty()) "Número oculto não passou."
-                    else "$numero não passou pela portaria.")
+                .setContentText(when {
+                    numero.isEmpty() -> "Número oculto não passou pela portaria."
+                    motivo == "prefixo" -> "$numero, prefixo de spam, não passou."
+                    motivo == "so_contatos" -> "$numero não está nos contatos e caiu."
+                    else -> "$numero não passou pela portaria."
+                })
                 .setAutoCancel(true).build()
             nm.notify(System.currentTimeMillis().toInt(), n)
         } catch (e: Exception) { }
