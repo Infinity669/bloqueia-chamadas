@@ -131,6 +131,8 @@ class MainActivity : Activity() {
             .apply { letterSpacing = 0.2f })
         val numero = texto("0", 84f, Color.WHITE, true); heroi.addView(numero)
         heroi.addView(texto("barradas hoje", 16f, Color.parseColor("#DDF0E9")))
+        heroi.addView(texto("▬▬▬▬▬▬▬▬▬▬  cancela abaixada", 15f,
+            Color.parseColor("#E8A317"), true).apply { setPadding(0, 18, 0, 0) })
         heroi.addView(texto(
             if (hist.isEmpty()) "Portaria tranquila. Quando o spam tentar, aparece aqui com o motivo."
             else "Tentativas barradas ficam registradas no histórico.",
@@ -249,7 +251,7 @@ class MainActivity : Activity() {
     private fun aviso(t: String) = Toast.makeText(this, t, Toast.LENGTH_SHORT).show()
 
     private fun atualizar() {
-        val versaoAtual = 9 // versao 0.9
+        val versaoAtual = 10 // versao 1.0
         val aviso = texto("Procurando atualização...", 14f, secundario)
         conteudo.addView(aviso)
         thread {
@@ -282,7 +284,7 @@ class MainActivity : Activity() {
                                 }
                             }
                         }
-                    } else aviso.text = "Você está na versão mais nova, 0.9."
+                    } else aviso.text = "Você está na versão mais nova, 1.0."
                 }
             } catch (e: Exception) {
                 runOnUiThread { aviso.text = "Sem conexão para procurar atualização." }
