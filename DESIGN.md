@@ -1,0 +1,22 @@
+# PORTEIRO
+
+Nome: PORTEIRO. Quem decide quem entra e quem fica de fora.
+Brasileiro, direto, todo mundo entende na hora.
+
+## Direcao visual
+Referencia: sinalizacao viaria e portaria de predio.
+Preto asfalto #141414, amarelo sinalizacao #FFC400,
+branco osso #F5F2EA, vermelho placa #D92323 so para bloquear.
+Nada de gradiente roxo, vidro, brilho ou card generico.
+
+Tipografia condensada e pesada nos titulos, numeros gigantes
+de chamadas barradas como elemento focal. Layout assimetrico,
+alinhado a esquerda, faixas amarelas como as de obra.
+
+## Superior ao Stop Spam
+- Sem anuncio, sem protecao que expira, sem assistir video
+- Regras: numero exato, prefixo (0800, telemarketing), DDD
+- Modos: lista, so contatos, VIP, foco por tempo
+- Estatistica honesta: hoje, semana, mes, horario do spam
+- Tudo no aparelho, nenhum numero sai do celular
+- Leve, abre rapido, nao fica comendo bateria
