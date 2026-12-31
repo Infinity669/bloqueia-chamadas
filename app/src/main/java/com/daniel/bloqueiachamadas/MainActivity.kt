@@ -9,7 +9,6 @@ import android.content.Intent
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
-import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.DashPathEffect
@@ -35,8 +34,6 @@ import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
 import kotlin.concurrent.thread
-import kotlin.math.cos
-import kotlin.math.sin
 
 /** Cancela de portaria desenhada em Canvas: poste, pivô e braço listrado âmbar/osso. */
 class CancelaView(ctx: Context, anguloInicial: Float) : View(ctx) {
@@ -144,12 +141,16 @@ class FaixaView(ctx: Context) : View(ctx) {
     }
 }
 
-/** Ícone de linha próprio dentro de quadradinho pastel. */
+/** Ícone Lucide (licença ISC, ver docs/icones-lucide) dentro de quadradinho pastel.
+ *  O desenho vem de res/drawable/ic_<tipo>.xml; a cor do traço é aplicada aqui,
+ *  então o mesmo ícone serve nos temas claro e escuro. */
 class IconeView(ctx: Context, private val tipo: String, fundoCor: Int,
                 private val traco: Int, private val tamanhoDp: Int = 48) : View(ctx) {
     private val fundoCor = fundoCor
-    private val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND
+    private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val desenho = run {
+        val id = resources.getIdentifier("ic_$tipo", "drawable", ctx.packageName)
+        if (id != 0) ctx.getDrawable(id)?.mutate()?.apply { setTint(traco) } else null
     }
 
     override fun onMeasure(w: Int, h: Int) {
@@ -164,119 +165,11 @@ class IconeView(ctx: Context, private val tipo: String, fundoCor: Int,
             c.drawRoundRect(RectF(0f, 0f, width.toFloat(), height.toFloat()),
                 14f * dens, 14f * dens, p)
         }
-        p.style = Paint.Style.STROKE; p.color = traco
-        p.strokeWidth = (if (tamanhoDp <= 28) 2.4f else 2.2f) * dens
-        val cx = width / 2f; val cy = height / 2f
-        val u = (tamanhoDp / 48f * 7f) * dens
-        when (tipo) {
-            "contatos" -> {
-                c.drawCircle(cx, cy - u * 0.55f, u * 0.55f, p)
-                val caminho = Path().apply {
-                    moveTo(cx - u * 1.15f, cy + u * 1.25f)
-                    quadTo(cx, cy - u * 0.1f, cx + u * 1.15f, cy + u * 1.25f)
-                }
-                c.drawPath(caminho, p)
-            }
-            "oculto" -> {
-                val olho = Path().apply {
-                    moveTo(cx - u * 1.5f, cy)
-                    quadTo(cx, cy - u * 1.5f, cx + u * 1.5f, cy)
-                    quadTo(cx, cy + u * 1.5f, cx - u * 1.5f, cy)
-                }
-                c.drawPath(olho, p)
-                c.drawCircle(cx, cy, u * 0.42f, p)
-                c.drawLine(cx - u * 1.4f, cy + u * 1.4f, cx + u * 1.4f, cy - u * 1.4f, p)
-            }
-            "repetidas" -> {
-                c.drawArc(RectF(cx - u * 1.25f, cy - u * 1.25f, cx + u * 1.25f, cy + u * 1.25f),
-                    -40f, 290f, false, p)
-                val seta = Path().apply {
-                    moveTo(cx + u * 1.25f, cy - u * 1.55f)
-                    lineTo(cx + u * 1.3f, cy - u * 0.55f)
-                    lineTo(cx + u * 0.45f, cy - u * 0.95f)
-                }
-                c.drawPath(seta, p)
-            }
-            "noite" -> {
-                val lua = Path().apply {
-                    moveTo(cx + u * 0.9f, cy - u * 1.35f)
-                    quadTo(cx - u * 1.5f, cy - u * 0.4f, cx - u * 0.75f, cy + u * 0.85f)
-                    quadTo(cx - u * 0.25f, cy + u * 1.55f, cx + u * 1.05f, cy + u * 1.15f)
-                    quadTo(cx - u * 0.15f, cy + u * 0.35f, cx + u * 0.9f, cy - u * 1.35f)
-                }
-                c.drawPath(lua, p)
-            }
-            "panico" -> {
-                c.drawArc(RectF(cx - u * 1.05f, cy - u * 0.9f, cx + u * 1.05f, cy + u * 1.2f),
-                    180f, 180f, false, p)
-                c.drawLine(cx - u * 1.35f, cy + u * 1.2f, cx + u * 1.35f, cy + u * 1.2f, p)
-                for (a in listOf(-55f, 0f, 55f)) {
-                    val rad = Math.toRadians(a.toDouble() - 90)
-                    c.drawLine(cx + (cos(rad) * u * 1.45f).toFloat(),
-                        cy + u * 0.15f + (sin(rad) * u * 1.45f).toFloat(),
-                        cx + (cos(rad) * u * 1.85f).toFloat(),
-                        cy + u * 0.15f + (sin(rad) * u * 1.85f).toFloat(), p)
-                }
-            }
-            "porteira" -> {
-                c.drawLine(cx - u * 1.4f, cy + u * 1.3f, cx - u * 1.4f, cy - u * 0.2f, p)
-                c.drawLine(cx - u * 1.4f, cy + u * 0.45f, cx + u * 1.45f, cy - u * 1.25f, p)
-                p.style = Paint.Style.FILL
-                c.drawCircle(cx - u * 1.4f, cy + u * 0.45f, u * 0.28f, p)
-            }
-            "foco" -> {
-                c.drawCircle(cx, cy, u * 1.3f, p)
-                c.drawCircle(cx, cy, u * 0.35f, p)
-            }
-            "som" -> {
-                val alto = Path().apply {
-                    moveTo(cx - u * 1.3f, cy - u * 0.45f); lineTo(cx - u * 0.55f, cy - u * 0.45f)
-                    lineTo(cx + u * 0.35f, cy - u * 1.25f); lineTo(cx + u * 0.35f, cy + u * 1.25f)
-                    lineTo(cx - u * 0.55f, cy + u * 0.45f); lineTo(cx - u * 1.3f, cy + u * 0.45f)
-                    close()
-                }
-                c.drawPath(alto, p)
-                c.drawArc(RectF(cx - u * 0.1f, cy - u * 0.85f, cx + u * 1.5f, cy + u * 0.85f),
-                    -55f, 110f, false, p)
-            }
-            "aba_portaria" -> {
-                c.drawLine(cx - u * 1.35f, cy + u * 1.35f, cx - u * 1.35f, cy - u * 0.75f, p)
-                c.drawLine(cx - u * 1.35f, cy - u * 0.15f, cx + u * 1.45f, cy - u * 0.15f, p)
-                c.drawLine(cx - u * 1.35f, cy + u * 0.65f, cx + u * 1.45f, cy + u * 0.65f, p)
-                p.style = Paint.Style.FILL
-                c.drawCircle(cx - u * 1.35f, cy - u * 0.15f, u * 0.3f, p)
-            }
-            "aba_historico" -> {
-                c.drawCircle(cx, cy, u * 1.35f, p)
-                c.drawLine(cx, cy, cx, cy - u * 0.85f, p)
-                c.drawLine(cx, cy, cx + u * 0.65f, cy + u * 0.35f, p)
-            }
-            "aba_listas" -> {
-                for (dy in listOf(-0.95f, 0f, 0.95f)) {
-                    p.style = Paint.Style.FILL
-                    c.drawCircle(cx - u * 1.25f, cy + dy * u, u * 0.24f, p)
-                    p.style = Paint.Style.STROKE
-                    c.drawLine(cx - u * 0.55f, cy + dy * u, cx + u * 1.4f, cy + dy * u, p)
-                }
-            }
-            "aba_regras" -> {
-                for (dy in listOf(-0.85f, 0.85f)) {
-                    c.drawLine(cx - u * 1.4f, cy + dy * u, cx + u * 1.4f, cy + dy * u, p)
-                }
-                p.style = Paint.Style.FILL; p.color = traco
-                c.drawCircle(cx + u * 0.45f, cy - u * 0.85f, u * 0.42f, p)
-                c.drawCircle(cx - u * 0.45f, cy + u * 0.85f, u * 0.42f, p)
-                p.style = Paint.Style.STROKE; p.color = traco
-                c.drawCircle(cx + u * 0.45f, cy - u * 0.85f, u * 0.42f, p)
-                c.drawCircle(cx - u * 0.45f, cy + u * 0.85f, u * 0.42f, p)
-            }
-            else -> { // vibracao
-                c.drawRoundRect(RectF(cx - u * 0.62f, cy - u * 1.3f, cx + u * 0.62f, cy + u * 1.3f),
-                    u * 0.3f, u * 0.3f, p)
-                c.drawLine(cx - u * 1.25f, cy - u * 0.7f, cx - u * 1.25f, cy + u * 0.7f, p)
-                c.drawLine(cx + u * 1.25f, cy - u * 0.7f, cx + u * 1.25f, cy + u * 0.7f, p)
-            }
-        }
+        // glifo de 24dp centrado: respiro maior dentro do quadradinho pastel,
+        // quase cheio nas abas (fundo transparente)
+        val margem = ((if (fundoCor == Color.TRANSPARENT) 2 else 10) * dens).toInt()
+        desenho?.setBounds(margem, margem, width - margem, height - margem)
+        desenho?.draw(c)
     }
 }
 
@@ -983,12 +876,12 @@ class MainActivity : Activity() {
                 area.addView(c)
             }
             secao("Barrados", "Estes números nunca tocam.", "numeros", emptySet(),
-                "panico", Color.parseColor("#F8E3DF"), Color.parseColor("#B93425"))
+                "barrados", Color.parseColor("#F8E3DF"), Color.parseColor("#B93425"))
             secao("VIP", "Passam sempre, mesmo no modo foco e à noite.", "vip", emptySet(),
-                "contatos", Color.parseColor("#D9ECE3"), Color.parseColor("#084C3E"))
+                "vip", Color.parseColor("#D9ECE3"), Color.parseColor("#084C3E"))
             secao("Prefixos", "Todo número começando assim cai. 0800 e 0300 já vêm de fábrica.",
                 "prefixos", setOf("0800", "0300"),
-                "porteira", Color.parseColor("#FBEBC2"), Color.parseColor("#7A5600"))
+                "prefixos", Color.parseColor("#FBEBC2"), Color.parseColor("#7A5600"))
             if (area.childCount == 0) {
                 val c = cartao()
                 c.addView(texto("Nada encontrado para \"$termo\".", 17f, tinta, true))
@@ -1066,11 +959,11 @@ class MainActivity : Activity() {
                 }
             }
             val (iconeNivel, fundoNivel, corNivel) = when (chave) {
-                "leve" -> Triple("porteira", Color.parseColor("#FBEBC2"),
+                "leve" -> Triple("leve", Color.parseColor("#FBEBC2"),
                     Color.parseColor("#7A5600"))
-                "trancado" -> Triple("panico", Color.parseColor("#F8E3DF"),
+                "trancado" -> Triple("trancado", Color.parseColor("#F8E3DF"),
                     Color.parseColor("#B93425"))
-                else -> Triple("foco", Color.parseColor("#D9ECE3"),
+                else -> Triple("equilibrado", Color.parseColor("#D9ECE3"),
                     Color.parseColor("#084C3E"))
             }
             caixa.addView(IconeView(this, iconeNivel, fundoNivel, corNivel, 44))
@@ -1183,7 +1076,7 @@ class MainActivity : Activity() {
                 .apply { leftMargin = dp(6) } })
         conteudo.addView(linhaBackup)
 
-        conteudo.addView(texto("Tudo fica neste aparelho. Nenhum número sai daqui.",
+        conteudo.addView(texto("Tudo fica neste aparelho. Nenhum número sai daqui. Ícones Lucide (ISC).",
             14f, secundario).apply { setPadding(0, dp(6), 0, dp(10)) })
     }
 
@@ -1450,7 +1343,7 @@ class MainActivity : Activity() {
     private fun aviso(t: String) = Toast.makeText(this, t, Toast.LENGTH_SHORT).show()
 
     private fun atualizar() {
-        val versaoAtual = 17 // versao 1.7
+        val versaoAtual = 18 // versao 1.8
         val aviso = texto("Procurando atualização...", 14f, secundario)
         conteudo.addView(aviso)
         thread {
