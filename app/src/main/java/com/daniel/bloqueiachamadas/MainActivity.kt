@@ -17,9 +17,9 @@ import android.widget.*
 import android.app.Activity
 
 class MainActivity : Activity() {
-    private val asfalto = Color.parseColor("#141414")
-    private val amarelo = Color.parseColor("#FFC400")
-    private val osso = Color.parseColor("#F5F2EA")
+    private val asfalto = Color.parseColor("#F7F4EE")
+    private val amarelo = Color.parseColor("#0E7C66")
+    private val osso = Color.parseColor("#0E2A2E")
     private val vermelho = Color.parseColor("#D92323")
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -77,8 +77,8 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(48, 40, 48, 40)
             background = GradientDrawable().apply {
-                setColor(Color.parseColor("#1E1E1B")); cornerRadius = 48f
-                setStroke(2, Color.parseColor("#33322C"))
+                setColor(Color.parseColor("#FFFFFF")); cornerRadius = 48f
+                setStroke(2, Color.parseColor("#E6E0D4"))
             }
         }
         col.addView(cartao)
@@ -146,7 +146,7 @@ class MainActivity : Activity() {
             col.addView(texto((p.getOrNull(1) ?: "").uppercase(), 11f, vermelho, true))
         }
         col.addView(faixa())
-        val versaoAtual = 3 // versao 0.3
+        val versaoAtual = 4 // versao 0.4
         val aviso = texto("Procurando atualização...", 14f, osso)
         col.addView(aviso)
         thread {
