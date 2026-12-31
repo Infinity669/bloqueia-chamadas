@@ -249,7 +249,7 @@ class MainActivity : Activity() {
     private fun aviso(t: String) = Toast.makeText(this, t, Toast.LENGTH_SHORT).show()
 
     private fun atualizar() {
-        val versaoAtual = 8 // versao 0.8
+        val versaoAtual = 9 // versao 0.9
         val aviso = texto("Procurando atualização...", 14f, secundario)
         conteudo.addView(aviso)
         thread {
@@ -261,8 +261,28 @@ class MainActivity : Activity() {
                     if (tag > versaoAtual && link != null) {
                         aviso.text = "Nova versão disponível. Toque para atualizar."
                         aviso.setTextColor(verde)
-                        aviso.setOnClickListener { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link))) }
-                    } else aviso.text = "Você está na versão mais nova, 0.8."
+                        aviso.setOnClickListener {
+                            aviso.text = "Baixando atualização..."
+                            thread {
+                                try {
+                                    val arquivo = java.io.File(cacheDir, "atualizacao.apk")
+                                    URL(link).openStream().use { entrada ->
+                                        arquivo.outputStream().use { entrada.copyTo(it) }
+                                    }
+                                    val uri = Uri.fromFile(arquivo)
+                                    runOnUiThread {
+                                        aviso.text = "Download pronto. Toque para instalar."
+                                        startActivity(Intent(Intent.ACTION_VIEW).apply {
+                                            setDataAndType(uri, "application/vnd.android.package-archive")
+                                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                        })
+                                    }
+                                } catch (e: Exception) {
+                                    runOnUiThread { aviso.text = "Falhou o download. Tenta de novo." }
+                                }
+                            }
+                        }
+                    } else aviso.text = "Você está na versão mais nova, 0.9."
                 }
             } catch (e: Exception) {
                 runOnUiThread { aviso.text = "Sem conexão para procurar atualização." }
