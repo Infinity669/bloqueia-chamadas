@@ -4,6 +4,7 @@ import android.app.role.RoleManager
 import android.content.Context
 import android.graphics.Color
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.view.Gravity
 import android.widget.*
@@ -66,9 +67,18 @@ class MainActivity : Activity() {
             val t = it.split("|").getOrNull(2)?.toLongOrNull() ?: 0L
             System.currentTimeMillis() - t < 24 * 60 * 60 * 1000L
         }
-        col.addView(texto("BARRADAS HOJE", 12f, amarelo, true))
-        col.addView(texto(hoje.toString(), 110f, amarelo, true))
-        col.addView(texto(if (hist.isEmpty()) "Portaria tranquila. Quando o spam tentar, aparece aqui com o motivo." else "${hist.size} no total. Nenhuma expira, nenhum anúncio.", 15f, osso))
+        val cartao = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(48, 40, 48, 40)
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor("#1E1E1B")); cornerRadius = 48f
+                setStroke(2, Color.parseColor("#33322C"))
+            }
+        }
+        col.addView(cartao)
+        cartao.addView(texto("BARRADAS HOJE", 12f, amarelo, true))
+        cartao.addView(texto(hoje.toString(), 88f, amarelo, true))
+        cartao.addView(texto(if (hist.isEmpty()) "Portaria tranquila. Quando o spam tentar, aparece aqui com o motivo." else "${hist.size} no total. Nenhuma expira, nenhum anúncio.", 15f, osso))
         col.addView(faixa())
 
         col.addView(texto("REGRAS DA PORTARIA", 12f, amarelo, true))

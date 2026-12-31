@@ -1,0 +1,42 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Porteiro de Chamadas, simulação</title>
+<style>
+*{box-sizing:border-box;margin:0;font-family:Arial Narrow,Arial,sans-serif}
+body{background:#222;display:flex;justify-content:center;padding:24px}
+.fone{width:390px;background:#141414;color:#F5F2EA;border-radius:36px;padding:28px 24px 32px;box-shadow:0 24px 60px #0009}
+h1{font-size:54px;letter-spacing:.5px;line-height:1}
+.sub{color:#FFC400;font-weight:700;letter-spacing:2px;font-size:15px;margin:4px 0 10px}
+.promessa{font-size:17px;line-height:1.45;color:#F5F2EA}
+.faixa{color:#FFC400;font-weight:700;letter-spacing:1px;margin:18px 0 6px;font-size:13px}
+.rotulo{color:#FFC400;font-size:12px;letter-spacing:2px;font-weight:700}
+.numero{font-size:110px;color:#FFC400;font-weight:700;line-height:1.05}
+.vazio{font-size:16px;line-height:1.5;color:#d8d3c4}
+.regra{display:flex;justify-content:space-between;align-items:center;padding:17px 0;border-bottom:1px solid #2c2c2c;font-size:17px}
+.sw{width:52px;height:30px;border-radius:20px;background:#3a3a3a;position:relative;flex:none}
+.sw::after{content:"";position:absolute;width:24px;height:24px;border-radius:50%;background:#cfcfcf;top:3px;left:3px}
+.sw.on{background:#0f766e}.sw.on::after{left:25px;background:#5eead4}
+button{display:block;width:100%;border:0;padding:20px;font-size:17px;font-weight:700;letter-spacing:1px;margin-top:10px;cursor:pointer}
+.amarelo{background:#FFC400;color:#141414}.osso{background:#F5F2EA;color:#141414}
+.campo{margin-top:18px;border-bottom:1px solid #555;padding:12px 2px;color:#999;font-size:16px}
+</style></head><body><div class="fone">
+<h1>PORTEIRO</h1><div class="sub">DE CHAMADAS</div>
+<p class="promessa">Menos spam. Você decide quem passa.</p>
+<div class="faixa">////////////////////////////</div>
+<div class="rotulo">DE PLANTÃO · BARRADAS HOJE</div>
+<div class="numero">0</div>
+<p class="vazio">Portaria tranquila. Quando o spam tentar, aparece aqui com o motivo.</p>
+<div class="faixa">////////////////////////////</div>
+<div class="rotulo">REGRAS DA PORTARIA</div>
+<div class="regra"><span>Só contatos podem me ligar</span><span class="sw"></span></div>
+<div class="regra"><span>Bloquear números ocultos</span><span class="sw on"></span></div>
+<div class="regra"><span>Permitir repetidas, 2x em 5 min</span><span class="sw on"></span></div>
+<div class="regra"><span>Silêncio à noite, 22h às 7h</span><span class="sw"></span></div>
+<div class="regra"><span>Botão de pânico ligado</span><span class="sw"></span></div>
+<div class="faixa">////////////////////////////</div>
+<button class="amarelo">ATIVAR PROTEÇÃO</button>
+<button class="osso">ABRIR A PORTEIRA POR 10 MIN</button>
+<button class="osso">MODO FOCO POR 1 HORA</button>
+<div class="campo">Número para barrar ou prefixo, ex 0800</div>
+<button class="amarelo">ADICIONAR À LISTA</button>
+</div></body></html>
