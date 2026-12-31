@@ -7,9 +7,9 @@ import android.graphics.Typeface
 import android.os.Bundle
 import android.view.Gravity
 import android.widget.*
-import androidx.appcompat.app.AppCompatActivity
+import android.app.Activity
 
-class MainActivity : AppCompatActivity() {
+class MainActivity : Activity() {
     private val asfalto = Color.parseColor("#141414")
     private val amarelo = Color.parseColor("#FFC400")
     private val osso = Color.parseColor("#F5F2EA")
